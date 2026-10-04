@@ -1,0 +1,39 @@
+diff --git a/build/watchers/FallbackWatcher.js b/build/watchers/FallbackWatcher.js
+index 1bb69f11e18adeb062112d763de765f66d83b28d..607a355081a4f230973461dde66641ef1ec1b878 100644
+--- a/build/watchers/FallbackWatcher.js
++++ b/build/watchers/FallbackWatcher.js
+@@ -161,7 +161,17 @@ class FallbackWatcher extends AbstractWatcher_1.AbstractWatcher {
+         if (this.#watched[dir]) {
+             return false;
+         }
+-        const watcher = fs_1.default.watch(dir, { persistent: true }, (event, filename) => this.#normalizeChange(dir, event, filename));
++        let watcher;
++        try {
++            watcher = fs_1.default.watch(dir, { persistent: true }, (event, filename) => this.#normalizeChange(dir, event, filename));
++        } catch (error) {
++            // RORK-PATCH: sandboxed filesystems can reject fs.watch (EINVAL/ENOSPC);
++            // skip the directory instead of crashing Metro.
++            if (isIgnorableFileError(error)) {
++                return false;
++            }
++            throw error;
++        }
+         this.#watched[dir] = watcher;
+         watcher.on('error', this.#checkedEmitError);
+         if (this.root !== dir) {
+@@ -378,7 +388,14 @@ function isIgnorableFileError(error) {
+         // deleted or ready to read.
+         // https://github.com/facebook/metro/issues/1001
+         // https://github.com/nodejs/node-v0.x-archive/issues/4337
+-        (error.code === 'EPERM' && platform === 'win32'));
++        (error.code === 'EPERM' && platform === 'win32') ||
++        // RORK-PATCH: constrained sandboxes exhaust inotify limits (ENOSPC/EMFILE)
++        // or reject watches outright (EINVAL/EACCES); degrade gracefully instead
++        // of killing Metro.
++        error.code === 'EINVAL' ||
++        error.code === 'ENOSPC' ||
++        error.code === 'EMFILE' ||
++        error.code === 'EACCES');
+ }
+ /**
+  * Traverse a directory recursively calling `callback` on every directory.

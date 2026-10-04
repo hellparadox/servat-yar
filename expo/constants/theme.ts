@@ -1,0 +1,62 @@
+export const colors = {
+  background: '#1a1a2e',
+  backgroundLight: '#16213e',
+  surface: '#1f2940',
+  surfaceLight: '#273550',
+  card: '#222b45',
+  cardLight: '#2a3555',
+  gold: '#FFD700',
+  goldDark: '#F0C040',
+  goldGradientStart: '#FFD700',
+  goldGradientEnd: '#F0C040',
+  profit: '#00E676',
+  profitLight: '#69F0AE',
+  loss: '#FF5252',
+  lossLight: '#FF8A80',
+  text: '#FFFFFF',
+  textSecondary: '#8F9BB3',
+  textMuted: '#5E6B84',
+  border: '#2E3A59',
+  borderLight: '#3B4A6B',
+  accent: '#4FC3F7',
+  purple: '#BB86FC',
+  orange: '#FFB74D',
+  teal: '#4DB6AC',
+  pink: '#F48FB1',
+  tabBar: '#0f1123',
+  statusBar: '#0d0d1a',
+  inputBg: '#1c2541',
+  overlay: 'rgba(0,0,0,0.5)',
+  white: '#FFFFFF',
+  black: '#000000',
+} as const;
+
+export const spacing = {
+  xs: 4,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 20,
+  xxl: 24,
+  xxxl: 32,
+} as const;
+
+export const borderRadius = {
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 20,
+  xxl: 24,
+  full: 100,
+} as const;
+
+export const fontSize = {
+  xs: 10,
+  sm: 12,
+  md: 14,
+  lg: 16,
+  xl: 18,
+  xxl: 22,
+  xxxl: 28,
+  display: 36,
+} as const;

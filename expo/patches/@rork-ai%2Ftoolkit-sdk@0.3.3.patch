@@ -1,0 +1,32 @@
+diff --git a/lib/module/dev/sdk53/inspector.js b/lib/module/dev/sdk53/inspector.js
+index a6b683c5b7ea644b3b90e9ca765fa50310fae214..11fd947e9c51f6b18ad4ec53be534568b4b2d53f 100644
+--- a/lib/module/dev/sdk53/inspector.js
++++ b/lib/module/dev/sdk53/inspector.js
+@@ -12,8 +12,9 @@ import DebuggingOverlay from "react-native/Libraries/Debugging/DebuggingOverlay.
+ import useSubscribeToDebuggingOverlayRegistry from "react-native/Libraries/Debugging/useSubscribeToDebuggingOverlayRegistry";
+ // @ts-expect-error Private React Native API without type declarations. Available at runtime.
+ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+-const getInspectorDataForViewAtPoint = require("react-native/src/private/inspector/getInspectorDataForViewAtPoint").default;
+-const InspectorOverlay = require("react-native/src/private/inspector/InspectorOverlay").default;
++/* RORK-PATCH: private RN internals removed in RN 0.86 — dev element inspection disabled */
++const getInspectorDataForViewAtPoint = function () {};
++const InspectorOverlay = require("react").forwardRef(function RorkInspectorOverlayStub() { return null; });
+ // Private React Native API. Loaded via require() because the "react-native-strict-api"
+ // exports condition blocks typed deep imports into react-native internals.
+ 
+diff --git a/lib/module/dev/sdk54/inspector.js b/lib/module/dev/sdk54/inspector.js
+index bd99c1235c418f2b18cc1ae3dc09f145d5e4c1b5..11fd947e9c51f6b18ad4ec53be534568b4b2d53f 100644
+--- a/lib/module/dev/sdk54/inspector.js
++++ b/lib/module/dev/sdk54/inspector.js
+@@ -12,8 +12,9 @@ import DebuggingOverlay from "react-native/Libraries/Debugging/DebuggingOverlay.
+ import useSubscribeToDebuggingOverlayRegistry from "react-native/Libraries/Debugging/useSubscribeToDebuggingOverlayRegistry";
+ // @ts-expect-error Private React Native API without type declarations. Available at runtime.
+ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+-const getInspectorDataForViewAtPoint = require("react-native/src/private/devsupport/devmenu/elementinspector/getInspectorDataForViewAtPoint").default;
+-const InspectorOverlay = require("react-native/src/private/devsupport/devmenu/elementinspector/InspectorOverlay").default;
++/* RORK-PATCH: private RN internals removed in RN 0.86 — dev element inspection disabled */
++const getInspectorDataForViewAtPoint = function () {};
++const InspectorOverlay = require("react").forwardRef(function RorkInspectorOverlayStub() { return null; });
+ // Private React Native API. Loaded via require() because the "react-native-strict-api"
+ // exports condition blocks typed deep imports into react-native internals.
+ 

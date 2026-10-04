@@ -1,0 +1,175 @@
+// Must stay the FIRST import: supabase-js needs crypto.getRandomValues on RN (Hermes has none).
+import 'react-native-get-random-values';
+// Hermes has no WebCrypto either — supabase PKCE needs crypto.subtle.digest (SHA-256).
+import '@/lib/crypto-subtle-polyfill';
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { AppState, AppStateStatus, DeviceEventEmitter, Platform } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { StatusBar } from "expo-status-bar";
+import { AppProvider, useApp } from "@/providers/AppProvider";
+import { AuthProvider, useAuth } from "@/hooks/useAuth";
+import AnimatedSplash from "@/components/AnimatedSplash";
+import SecurityLock from "@/components/SecurityLock";
+
+void SplashScreen.preventAutoHideAsync();
+
+const queryClient = new QueryClient();
+
+function RootLayoutNav() {
+  const { user, isLoading: authLoading } = useAuth();
+  const { hasOnboarded, isLoading, securitySettings } = useApp();
+  const [splashVisible, setSplashVisible] = useState(true);
+  const [isLocked, setIsLocked] = useState(false);
+  const nativeSplashHidden = useRef(false);
+  const lastActiveTime = useRef<number>(Date.now());
+  const appState = useRef<AppStateStatus>('active');
+
+  const handleSplashFinish = useCallback(() => {
+    setSplashVisible(false);
+  }, []);
+
+  // Hide native splash screen when animated splash is ready to show
+  useEffect(() => {
+    if (!isLoading && !nativeSplashHidden.current) {
+      nativeSplashHidden.current = true;
+      // Small delay so the animated splash renders first, then hide native one
+      const timer = setTimeout(() => {
+        void SplashScreen.hideAsync();
+      }, 50);
+      return () => clearTimeout(timer);
+    }
+  }, [isLoading]);
+
+  // Security lock logic (signed-in users only)
+  useEffect(() => {
+    if (!user || !securitySettings.pinEnabled || !securitySettings.pinHash) return;
+
+    const handleAppStateChange = (nextState: AppStateStatus) => {
+      const timeout = securitySettings.autoLockTimeout || 5;
+      
+      if (appState.current.match(/active/) && nextState.match(/inactive|background/)) {
+        // Going to background
+        lastActiveTime.current = Date.now();
+      }
+      
+      if (appState.current.match(/inactive|background/) && nextState === 'active') {
+        // Coming back to foreground
+        if (timeout === 0) {
+          // Lock immediately
+          setIsLocked(true);
+        } else {
+          const elapsed = (Date.now() - lastActiveTime.current) / 1000 / 60;
+          if (elapsed >= timeout) {
+            setIsLocked(true);
+          }
+        }
+      }
+      
+      appState.current = nextState;
+    };
+
+    const subscription = AppState.addEventListener('change', handleAppStateChange);
+    
+    return () => {
+      subscription.remove();
+    };
+  }, [user, securitySettings]);
+
+  // Lock on cold start whenever a PIN is set — reopening the app must always require auth.
+  // (Previously the lock only engaged after backgrounding past the auto-lock timeout,
+  // which made the feature look broken after a fresh app open or a preview reload.)
+  useEffect(() => {
+    if (authLoading || isLoading) return;
+    if (user && securitySettings.pinEnabled && securitySettings.pinHash) {
+      setIsLocked(true);
+    }
+  }, [authLoading, isLoading, user, securitySettings.pinEnabled, securitySettings.pinHash]);
+
+  const handleUnlock = useCallback(() => {
+    setIsLocked(false);
+  }, []);
+
+  // "Lock now" from security-setup: instantly lock so the user can try the new lock screen.
+  useEffect(() => {
+    if (!user || !securitySettings.pinEnabled || !securitySettings.pinHash) return;
+    const sub = DeviceEventEmitter.addListener('RORK_LOCK_NOW', () => {
+      setIsLocked(true);
+    });
+    return () => sub.remove();
+  }, [user, securitySettings.pinEnabled, securitySettings.pinHash]);
+
+  // Still loading auth or app data - show nothing (native splash stays visible)
+  if (authLoading || isLoading) {
+    return null;
+  }
+
+  // Show security lock if enabled (signed-in users only)
+  if (user && securitySettings.pinEnabled && securitySettings.pinHash && isLocked) {
+    return (
+      <SecurityLock
+        correctPinHash={securitySettings.pinHash}
+        pinLength={securitySettings.pinLength ?? 5}
+        biometricEnabled={securitySettings.biometricEnabled}
+        onUnlock={handleUnlock}
+      />
+    );
+  }
+
+  // Show animated splash screen
+  if (splashVisible) {
+    return <AnimatedSplash onFinish={handleSplashFinish} />;
+  }
+
+  // First screen is decided here (after navigator is mounted) via Stack.Protected —
+  // individual screens never navigate on their own during startup.
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Protected guard={!user}>
+        <Stack.Screen name="sign-in" options={{ headerShown: false, animation: "fade" }} />
+      </Stack.Protected>
+      <Stack.Protected guard={!!user && !hasOnboarded}>
+        <Stack.Screen name="onboarding" options={{ headerShown: false, animation: "fade" }} />
+      </Stack.Protected>
+      <Stack.Protected guard={!!user && hasOnboarded}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      </Stack.Protected>
+      <Stack.Screen name="add-transaction" options={{ presentation: "modal", headerShown: false }} />
+      <Stack.Screen name="edit-transaction" options={{ presentation: "modal", headerShown: false }} />
+      <Stack.Screen name="add-gold" options={{ presentation: "modal", headerShown: false }} />
+      <Stack.Screen name="add-installment" options={{ presentation: "modal", headerShown: false }} />
+      <Stack.Screen name="add-bill" options={{ presentation: "modal", headerShown: false }} />
+      <Stack.Screen name="add-savings-goal" options={{ presentation: "modal", headerShown: false }} />
+      <Stack.Screen name="advisor-detail" options={{ presentation: "modal", headerShown: false }} />
+      <Stack.Screen name="add-debt" options={{ presentation: "modal", headerShown: false }} />
+      <Stack.Screen name="add-subscription" options={{ presentation: "modal", headerShown: false }} />
+      <Stack.Screen name="add-price-alert" options={{ presentation: "modal", headerShown: false }} />
+      <Stack.Screen name="currency-converter" options={{ presentation: "modal", headerShown: false }} />
+      <Stack.Screen name="sms-bank" options={{ presentation: "modal", headerShown: false }} />
+      <Stack.Screen name="settings" options={{ presentation: "modal", headerShown: false }} />
+      <Stack.Screen name="security-setup" options={{ presentation: "modal", headerShown: false }} />
+      <Stack.Screen name="reports" options={{ presentation: "modal", headerShown: false }} />
+      <Stack.Screen name="financial-calendar" options={{ presentation: "modal", headerShown: false }} />
+      <Stack.Screen name="monthly-comparison" options={{ presentation: "modal", headerShown: false }} />
+      <Stack.Screen name="balance-forecast" options={{ presentation: "modal", headerShown: false }} />
+      <Stack.Screen name="loan-calculator" options={{ presentation: "modal", headerShown: false }} />
+    </Stack>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          <AppProvider>
+            <StatusBar style="light" />
+            <RootLayoutNav />
+          </AppProvider>
+        </GestureHandlerRootView>
+      </AuthProvider>
+    </QueryClientProvider>
+  );
+}
