@@ -7,53 +7,8 @@ import { ArrowDownCircle, ArrowUpCircle, Check, ClipboardList, Landmark, X } fro
 import { useApp } from '@/providers/AppProvider';
 import { borderRadius, colors, fontSize, spacing } from '@/constants/theme';
 import { categories } from '@/constants/mockData';
-import { formatShamsiDate, getShamsiToday, toPersianDigits } from '@/utils/jalali';
-import type { TransactionType } from '@/types';
-
-type SmsParseResult = {
-  type: TransactionType;
-  amount: number;
-  confidence: 'high' | 'medium' | 'low';
-  accountHint?: string;
-};
-
-const incomeWords = ['واریز', 'واریزي', 'واریزی', 'بستانکار', 'برداشت از پایا', 'انتقال به', 'دریافت', 'افزایش موجودی'];
-const expenseWords = ['برداشت', 'خرید', 'کسر', 'بدهکار', 'انتقال از', 'پرداخت', 'کارتخوان', 'pos', 'POS'];
-
-function normalizeDigits(value: string): string {
-  return value
-    .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
-    .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
-}
-
-function extractAmount(message: string): number {
-  const normalized = normalizeDigits(message).replace(/,/g, '');
-  const matches = normalized.match(/\d{4,}/g) ?? [];
-  const amounts = matches
-    .map(item => Number(item))
-    .filter(item => Number.isFinite(item) && item > 999);
-  if (amounts.length === 0) return 0;
-  return Math.max(...amounts);
-}
-
-function parseBankSms(message: string, accountNumber: string): SmsParseResult | null {
-  const normalized = normalizeDigits(message).toLowerCase();
-  const amount = extractAmount(message);
-  if (amount <= 0) return null;
-
-  const incomeScore = incomeWords.filter(word => normalized.includes(word.toLowerCase())).length;
-  const expenseScore = expenseWords.filter(word => normalized.includes(word.toLowerCase())).length;
-  const hasAccount = accountNumber.trim().length > 0 && normalized.includes(normalizeDigits(accountNumber.trim()));
-  const type: TransactionType = incomeScore >= expenseScore ? 'income' : 'expense';
-  const confidence: SmsParseResult['confidence'] = hasAccount || Math.max(incomeScore, expenseScore) > 0 ? 'high' : 'medium';
-
-  return {
-    type,
-    amount,
-    confidence,
-    accountHint: hasAccount ? accountNumber.trim() : undefined,
-  };
-}
+import { normalizeDigits, parseBankSms } from '@/lib/smsParser';
+import { formatShamsiDate, getShamsiToday, shamsiToGregorian, toPersianDigits } from '@/utils/jalali';
 
 export default function SmsBankScreen() {
   const router = useRouter();
@@ -91,6 +46,18 @@ export default function SmsBankScreen() {
 
     const today = getShamsiToday();
     const now = new Date();
+    let shamsiDate = formatShamsiDate(today.jy, today.jm, today.jd);
+    let isoDate: string = now.toISOString().split('T')[0] ?? '';
+    // Trust the SMS's own Shamsi date when the message carries one.
+    if (parsed.shamsiDate) {
+      const [jy, jm, jd] = parsed.shamsiDate.split('/').map(Number);
+      if (jy && jm && jd) {
+        shamsiDate = toPersianDigits(`${jy}/${String(jm).padStart(2, '0')}/${String(jd).padStart(2, '0')}`);
+        const g = shamsiToGregorian(jy, jm, jd);
+        isoDate = `${g.gy}-${String(g.gm).padStart(2, '0')}-${String(g.gd).padStart(2, '0')}`;
+      }
+    }
+    const accountLabel = parsed.accountNumber ?? accountNumber.trim();
     addTransaction({
       id: `sms-${Date.now()}`,
       type: parsed.type,
@@ -98,9 +65,9 @@ export default function SmsBankScreen() {
       currency: 'toman',
       category: parsedCategory,
       categoryIcon: category?.icon ?? 'MoreHorizontal',
-      description: `${parsed.type === 'income' ? 'واریز بانکی' : 'برداشت بانکی'}${accountNumber ? ` - حساب ${accountNumber}` : ''}`,
-      date: now.toISOString().split('T')[0] ?? '',
-      shamsiDate: formatShamsiDate(today.jy, today.jm, today.jd),
+      description: `${parsed.type === 'income' ? 'واریز بانکی' : 'برداشت بانکی'}${accountLabel ? ` - حساب ${accountLabel}` : ''}`,
+      date: isoDate,
+      shamsiDate,
       isRecurring: false,
     });
 
@@ -176,6 +143,14 @@ export default function SmsBankScreen() {
               <View style={styles.resultTextWrap}>
                 <Text style={[styles.resultType, { color: parsedColor }]}>{parsed.type === 'income' ? 'واریز / درآمد' : 'برداشت / هزینه'}</Text>
                 <Text style={styles.resultAmount}>{toPersianDigits(parsed.amount.toLocaleString('en-US'))} تومان</Text>
+                {parsed.accountNumber || parsed.shamsiDate ? (
+                  <Text style={styles.resultMeta}>
+                    {[
+                      parsed.accountNumber ? `حساب ${toPersianDigits(parsed.accountNumber)}` : null,
+                      parsed.shamsiDate ? `تاریخ ${toPersianDigits(parsed.shamsiDate)}` : null,
+                    ].filter(Boolean).join('  •  ')}
+                  </Text>
+                ) : null}
               </View>
             </View>
           ) : (
@@ -219,6 +194,7 @@ const styles = StyleSheet.create({
   resultTextWrap: { flex: 1, alignItems: 'flex-end' },
   resultType: { fontSize: fontSize.lg, fontWeight: '900' as const, marginBottom: spacing.xs },
   resultAmount: { color: colors.text, fontSize: fontSize.xxl, fontWeight: '900' as const },
+  resultMeta: { color: colors.textSecondary, fontSize: fontSize.sm, marginTop: spacing.xs },
   emptyParseCard: { marginTop: spacing.xl, borderRadius: borderRadius.xl, padding: spacing.lg, backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   emptyParseText: { flex: 1, color: colors.textMuted, textAlign: 'right', lineHeight: 22 },
   notice: { color: colors.profit, textAlign: 'center', marginTop: spacing.lg, fontWeight: '700' as const },
