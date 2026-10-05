@@ -27,7 +27,7 @@ export default function GoldScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const {
-    goldItems, coinItems, silverItems, marketPrices, goldValue, coinValue, silverValue,
+    goldItems, coinItems, silverItems, marketPrices,
     updateMarketPrice, deleteGoldItem, deleteSilverItem, deleteCoinItem,
     updateGoldItem, updateSilverItem, updateCoinItem,
   } = useApp();
@@ -200,7 +200,26 @@ export default function GoldScreen() {
     gerami: { name: 'سکه گرمی', price: Math.round(goldCoinPrice * 0.12) },
   }), [goldCoinPrice]);
 
-  const totalPreciousMetalValue = goldValue + coinValue + silverValue;
+  // Same formulas as AppProvider, but using the live-chain prices above so the total card
+  // stays in sync with the live market feed (silver has no live feed — manual price).
+  const liveGoldValue = useMemo(
+    () => goldItems.reduce((sum, item) => sum + (item.weight * gold18kPrice * (item.karat / 24) / 0.75), 0),
+    [goldItems, gold18kPrice]
+  );
+  const liveCoinValue = useMemo(() => {
+    const priceMap: Record<string, number> = {
+      full: goldCoinPrice,
+      half: goldCoinPrice * 0.52,
+      quarter: goldCoinPrice * 0.27,
+      gerami: goldCoinPrice * 0.12,
+    };
+    return coinItems.reduce((sum, item) => sum + (priceMap[item.type] ?? 0) * item.quantity, 0);
+  }, [coinItems, goldCoinPrice]);
+  const liveSilverValue = useMemo(
+    () => silverItems.reduce((sum, item) => sum + (item.weight * silverPrice), 0),
+    [silverItems, silverPrice]
+  );
+  const totalPreciousMetalValue = liveGoldValue + liveCoinValue + liveSilverValue;
 
   const openEditPrice = useCallback((id: string, name: string, currentPrice: number) => {
     setEditingPriceId(id);
