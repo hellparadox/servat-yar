@@ -11,7 +11,7 @@ import {
   Plus, TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, Wallet, RefreshCw, Clock, Lightbulb, Settings, Check, X, Edit3, Landmark,
   Briefcase, Laptop, Gift, Home, UtensilsCrossed, Car, FileText, ShoppingBag, Heart, BookOpen, Music, PiggyBank, BarChart3, CreditCard, MoreHorizontal,
   BellRing, Banknote, Calendar, ArrowLeftRight, ChartLine, Calculator,
-  MoreVertical, Eye, Pencil, Trash2,
+  Eye, Pencil, Trash2,
 } from 'lucide-react-native';
 import { useApp } from '@/providers/AppProvider';
 import { colors, spacing, borderRadius, fontSize } from '@/constants/theme';
@@ -561,9 +561,15 @@ export default function DashboardScreen() {
               const isIncome = t.type === 'income';
               return (
                 <View key={t.id} style={styles.transactionItem}>
-                  <View style={[styles.transactionIcon, { backgroundColor: cat?.color + '20' }]}>
+                  <TouchableOpacity
+                    style={[styles.transactionIcon, { backgroundColor: cat?.color + '20' }]}
+                    activeOpacity={0.7}
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    onPress={(e) => openTxnMenu(t, e.nativeEvent)}
+                    testID={`txn-menu-${t.id}`}
+                  >
                     <Icon color={cat?.color ?? colors.textMuted} size={18} />
-                  </View>
+                  </TouchableOpacity>
                   <View style={styles.transactionInfo}>
                     <Text style={styles.transactionDesc} numberOfLines={1}>{t.description}</Text>
                     <Text style={styles.transactionDate}>{t.shamsiDate}</Text>
@@ -571,14 +577,6 @@ export default function DashboardScreen() {
                   <Text style={[styles.transactionAmount, { color: isIncome ? colors.profit : colors.loss }]}>
                     {isIncome ? '+' : '-'}{formatNumber(t.amount)}
                   </Text>
-                  <TouchableOpacity
-                    style={styles.txnMenuBtn}
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                    onPress={(e) => openTxnMenu(t, e.nativeEvent)}
-                    testID={`txn-menu-${t.id}`}
-                  >
-                    <MoreVertical color={colors.textMuted} size={20} />
-                  </TouchableOpacity>
                 </View>
               );
             })}
@@ -1223,14 +1221,6 @@ const styles = StyleSheet.create({
     fontSize: fontSize.xs,
     color: colors.textMuted,
     textAlign: 'right',
-  },
-  txnMenuBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
   },
   txnMenuBackdrop: {
     flex: 1,
