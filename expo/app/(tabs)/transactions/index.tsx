@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Animated, Platform,
+  View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Animated, Platform, Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -34,7 +34,7 @@ function parseShamsiDate(shamsi: string): { jy: number; jm: number; jd: number }
 export default function TransactionsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { transactions, deleteTransaction, totalIncome, totalExpense, showGregorian } = useApp();
+  const { transactions, deleteTransaction, totalIncome, totalExpense, initialBalance } = useApp();
 
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [searchQuery, setSearchQuery] = useState('');
@@ -154,11 +154,24 @@ export default function TransactionsScreen() {
     return Icon || MoreHorizontal;
   }, []);
 
-  const handleDelete = useCallback((id: string) => {
-    if (Platform.OS !== 'web') {
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    }
-    deleteTransaction(id);
+  const handleDelete = useCallback((id: string, description: string, amount: number) => {
+    Alert.alert(
+      'حذف تراکنش',
+      `«${description}» به مبلغ ${formatNumber(amount)} تومان حذف شود؟ این عمل قابل بازگشت نیست.`,
+      [
+        { text: 'انصراف', style: 'cancel' },
+        {
+          text: 'حذف',
+          style: 'destructive',
+          onPress: () => {
+            if (Platform.OS !== 'web') {
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            }
+            deleteTransaction(id);
+          },
+        },
+      ],
+    );
   }, [deleteTransaction]);
 
   const handlePrevMonth = useCallback(() => {
@@ -181,7 +194,7 @@ export default function TransactionsScreen() {
     }
   }, [reportMonth]);
 
-  const balance = totalIncome - totalExpense;
+  const balance = initialBalance + totalIncome - totalExpense;
 
   const renderListView = () => (
     <>
@@ -253,7 +266,7 @@ export default function TransactionsScreen() {
               <View key={t.id} style={styles.transactionItem}>
                 <TouchableOpacity
                   style={styles.deleteBtn}
-                  onPress={() => handleDelete(t.id)}
+                  onPress={() => handleDelete(t.id, t.description, t.amount)}
                   testID={`delete-${t.id}`}
                 >
                   <Trash2 color={colors.loss} size={16} />
@@ -270,10 +283,10 @@ export default function TransactionsScreen() {
                     <Text style={styles.transactionCurrency}>تومان</Text>
                   </View>
                   <View style={styles.transactionInfo}>
-                    <Text style={styles.transactionDesc} numberOfLines={1}>{t.description}</Text>
+                    <Text style={styles.transactionDesc} numberOfLines={2}>{t.description}</Text>
                     <View style={styles.transactionMeta}>
                       <Text style={styles.transactionCat}>{cat?.name ?? 'سایر'}</Text>
-                      <Text style={styles.transactionDate}>{t.shamsiDate}{showGregorian && t.date ? ` (${t.date})` : ''}</Text>
+                      <Text style={styles.transactionDate}>{t.shamsiDate}</Text>
                     </View>
                   </View>
                   <View style={[styles.transactionIcon, { backgroundColor: (cat?.color ?? colors.textMuted) + '20' }]}>

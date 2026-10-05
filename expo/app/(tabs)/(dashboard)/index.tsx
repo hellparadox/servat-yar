@@ -145,7 +145,7 @@ export default function DashboardScreen() {
     transactions.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0),
     [transactions]
   );
-  const budgetPercent = Math.min((monthlySpent / monthlyBudget) * 100, 100);
+  const budgetPercent = monthlyBudget > 0 ? (monthlySpent / monthlyBudget) * 100 : 0;
 
   const assetBreakdown = useMemo(() => {
     const total = Math.max(cashBalance + goldValue + coinValue + silverValue, 1);
@@ -254,14 +254,22 @@ export default function DashboardScreen() {
             <Text style={styles.netWorthAmount}>{formatNumber(netWorth)}</Text>
             <Text style={styles.netWorthCurrency}>تومان</Text>
             <View style={styles.todayProfitRow}>
-              {todayProfit >= 0 ? (
-                <ArrowUpRight color={colors.profit} size={16} />
+              {todayProfit === 0 ? (
+                <Text style={[styles.todayProfitText, { color: colors.textMuted }]}>
+                  بدون تغییر امروز
+                </Text>
               ) : (
-                <ArrowDownRight color={colors.loss} size={16} />
+                <>
+                  {todayProfit > 0 ? (
+                    <ArrowUpRight color={colors.profit} size={16} />
+                  ) : (
+                    <ArrowDownRight color={colors.loss} size={16} />
+                  )}
+                  <Text style={[styles.todayProfitText, { color: todayProfit > 0 ? colors.profit : colors.loss }]}>
+                    {todayProfit > 0 ? '+' : ''}{formatNumber(todayProfit)} تومان امروز
+                  </Text>
+                </>
               )}
-              <Text style={[styles.todayProfitText, { color: todayProfit >= 0 ? colors.profit : colors.loss }]}>
-                {todayProfit >= 0 ? '+' : ''}{formatNumber(todayProfit)} تومان امروز
-              </Text>
             </View>
           </LinearGradient>
 
@@ -365,12 +373,14 @@ export default function DashboardScreen() {
           <View style={styles.budgetCard}>
             <View style={styles.budgetHeader}>
               <Text style={styles.sectionTitle}>بودجه ماهانه</Text>
-              <Text style={styles.budgetPercent}>{budgetPercent.toFixed(0)}%</Text>
+              <Text style={[styles.budgetPercent, budgetPercent > 100 && { color: colors.loss }]}>
+                {budgetPercent.toFixed(0)}%
+              </Text>
             </View>
             <View style={styles.budgetBarBg}>
               <LinearGradient
                 colors={budgetPercent > 80 ? [colors.loss, '#D32F2F'] : [colors.gold, colors.goldDark]}
-                style={[styles.budgetBarFill, { width: `${budgetPercent}%` as `${number}%` }]}
+                style={[styles.budgetBarFill, { width: `${Math.min(budgetPercent, 100)}%` as `${number}%` }]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
               />
@@ -379,6 +389,9 @@ export default function DashboardScreen() {
               <Text style={styles.budgetDetailText}>{abbreviateNumber(monthlySpent)} خرج شده</Text>
               <Text style={styles.budgetDetailText}>{abbreviateNumber(monthlyBudget)} بودجه</Text>
             </View>
+            {budgetPercent > 100 && (
+              <Text style={styles.budgetExceededText}>بودجه ماهانه رد شده است</Text>
+            )}
           </View>
 
           {savingsGoals.length > 0 && (
@@ -562,7 +575,7 @@ export default function DashboardScreen() {
               return (
                 <View key={t.id} style={styles.transactionItem}>
                   <TouchableOpacity
-                    style={[styles.transactionIcon, { backgroundColor: cat?.color + '20' }]}
+                    style={[styles.transactionIcon, { backgroundColor: (cat?.color ?? colors.textMuted) + '20' }]}
                     activeOpacity={0.7}
                     hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                     onPress={(e) => openTxnMenu(t, e.nativeEvent)}
@@ -1257,5 +1270,12 @@ const styles = StyleSheet.create({
   txnMenuDivider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.border,
+  },
+  budgetExceededText: {
+    fontSize: fontSize.xs,
+    fontWeight: '600' as const,
+    color: colors.loss,
+    textAlign: 'right',
+    marginTop: 4,
   },
 });

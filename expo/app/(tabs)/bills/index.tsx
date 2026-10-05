@@ -14,6 +14,7 @@ import {
 import { useApp } from '@/providers/AppProvider';
 import { colors, spacing, borderRadius, fontSize } from '@/constants/theme';
 import { formatNumber, abbreviateNumber } from '@/utils/formatters';
+import { getShamsiToday, toPersianDigits } from '@/utils/jalali';
 
 type BillsTab = 'installments' | 'bills' | 'subscriptions' | 'debts' | 'savings';
 
@@ -224,6 +225,12 @@ export default function BillsScreen() {
                 installments.map(inst => {
                   const progress = (inst.paidInstallments / inst.totalInstallments) * 100;
                   const remaining = inst.totalInstallments - inst.paidInstallments;
+                  // Exact remaining = total loan amount − amount actually paid so far
+                  const remainingAmount = Math.max(inst.totalAmount - inst.paidInstallments * inst.monthlyPayment, 0);
+                  const todayShamsi = getShamsiToday();
+                  const dueJm = inst.dueDay >= todayShamsi.jd ? todayShamsi.jm : (todayShamsi.jm === 12 ? 1 : todayShamsi.jm + 1);
+                  const dueJy = inst.dueDay >= todayShamsi.jd ? todayShamsi.jy : (todayShamsi.jm === 12 ? todayShamsi.jy + 1 : todayShamsi.jy);
+                  const dueDateLabel = toPersianDigits(`${dueJy}/${String(dueJm).padStart(2, '0')}/${String(inst.dueDay).padStart(2, '0')}`);
                   return (
                     <View key={inst.id} style={styles.installmentCard}>
                       <View style={styles.installmentHeader}>
@@ -232,7 +239,7 @@ export default function BillsScreen() {
                             <Trash2 color={colors.loss} size={16} />
                           </TouchableOpacity>
                           <View style={styles.dueBadge}>
-                            <Text style={styles.dueBadgeText}>سررسید: {inst.dueDay}ام</Text>
+                            <Text style={styles.dueBadgeText}>سررسید: {dueDateLabel}</Text>
                           </View>
                         </View>
                         <Text style={styles.installmentName}>{inst.lenderName}</Text>
@@ -262,7 +269,7 @@ export default function BillsScreen() {
                           <Text style={styles.detailLabel}>باقی‌مانده</Text>
                         </View>
                         <View style={styles.detailItem}>
-                          <Text style={styles.detailValue}>{formatNumber(remaining * inst.monthlyPayment)}</Text>
+                          <Text style={styles.detailValue}>{formatNumber(remainingAmount)}</Text>
                           <Text style={styles.detailLabel}>مبلغ باقی</Text>
                         </View>
                       </View>

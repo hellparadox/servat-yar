@@ -112,7 +112,13 @@ export async function fetchMarketData(): Promise<MarketData> {
       const raw = json[symbol.key];
       if (!raw) continue;
       const quote = buildQuote(raw);
-      if (quote) items[symbol.key] = quote;
+      if (!quote) continue;
+      // Navasan returns the Bahar Azadi coin in هزار تومان; scale to تومان so the UI renders «میلیون تومان».
+      if (symbol.key === 'sekkeh') {
+        quote.price *= 1000;
+        quote.change *= 1000;
+      }
+      items[symbol.key] = quote;
     }
     if (Object.keys(items).length === 0) throw new Error('Navasan: no usable items');
     const data: MarketData = { fetchedAt: Date.now(), isStale: false, items };

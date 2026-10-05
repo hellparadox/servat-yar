@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import {
   TrendingUp, TrendingDown, Shield, Zap, Target,
-  DollarSign, Gem, Coins, Hexagon, CircleDollarSign, CircleDot,
+  DollarSign, Euro, Gem, Coins, Hexagon, CircleDollarSign, CircleDot,
   Bell, BellOff, Plus, Check, X, Trash2, Calculator, WifiOff,
 } from 'lucide-react-native';
 import { useApp } from '@/providers/AppProvider';
@@ -20,7 +20,7 @@ import { useMarketData } from '@/hooks/useMarketData';
 import type { RiskProfile } from '@/types';
 
 const marketIconMap: Record<string, React.ComponentType<{ color: string; size: number }>> = {
-  DollarSign, Euro: DollarSign, Gem, Coins, CircleDot, Bitcoin: Hexagon, Hexagon, CircleDollarSign,
+  DollarSign, Euro, Gem, Coins, CircleDot, Bitcoin: Hexagon, Hexagon, CircleDollarSign,
 };
 
 export default function AdvisorScreen() {

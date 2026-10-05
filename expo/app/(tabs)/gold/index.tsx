@@ -315,8 +315,14 @@ export default function GoldScreen() {
             end={{ x: 1, y: 1 }}
           >
             <Text style={styles.totalLabel}>ارزش کل فلزات گرانبها</Text>
-            <Text style={styles.totalAmount}>{formatNumber(totalPreciousMetalValue)}</Text>
-            <Text style={styles.totalCurrency}>تومان</Text>
+            {goldItems.length === 0 && coinItems.length === 0 && silverItems.length === 0 ? (
+              <Text style={styles.emptyMetalsText}>هنوز فلزی ثبت نکردی — از ماشین‌حساب شروع کن</Text>
+            ) : (
+              <>
+                <Text style={styles.totalAmount}>{formatNumber(totalPreciousMetalValue)}</Text>
+                <Text style={styles.totalCurrency}>تومان</Text>
+              </>
+            )}
           </LinearGradient>
 
           <View style={styles.priceCards}>
@@ -1053,6 +1059,12 @@ const styles = StyleSheet.create({
   totalCurrency: {
     fontSize: fontSize.sm,
     color: colors.textSecondary,
+  },
+  emptyMetalsText: {
+    fontSize: fontSize.md,
+    color: colors.text,
+    textAlign: 'center',
+    marginTop: spacing.sm,
   },
   priceCards: {
     flexDirection: 'row',
