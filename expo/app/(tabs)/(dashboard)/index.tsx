@@ -1,7 +1,7 @@
 import React, { useMemo, useCallback, useRef, useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, Animated, RefreshControl, Platform,
-  Modal, TextInput, KeyboardAvoidingView,
+  Modal, TextInput, KeyboardAvoidingView, Alert, Dimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import {
   Plus, TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, Wallet, RefreshCw, Clock, Lightbulb, Settings, Check, X, Edit3, Landmark,
   Briefcase, Laptop, Gift, Home, UtensilsCrossed, Car, FileText, ShoppingBag, Heart, BookOpen, Music, PiggyBank, BarChart3, CreditCard, MoreHorizontal,
   BellRing, Banknote, Calendar, ArrowLeftRight, ChartLine, Calculator,
+  MoreVertical, Eye, Pencil, Trash2,
 } from 'lucide-react-native';
 import { useApp } from '@/providers/AppProvider';
 import { colors, spacing, borderRadius, fontSize } from '@/constants/theme';
@@ -24,6 +25,20 @@ const iconMap: Record<string, React.ComponentType<{ color: string; size: number 
   Briefcase, Laptop, Gift, Home, UtensilsCrossed, Car, FileText, ShoppingBag, Heart, BookOpen, Music, PiggyBank, BarChart3, CreditCard, MoreHorizontal, TrendingUp,
 };
 
+const TXN_MENU_WIDTH = 190;
+const TXN_MENU_HEIGHT_ESTIMATE = 175;
+
+interface TxnMenuState {
+  id: string;
+  description: string;
+  type: string;
+  amount: number;
+  category: string;
+  shamsiDate: string;
+  pageX: number;
+  pageY: number;
+}
+
 export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -31,7 +46,7 @@ export default function DashboardScreen() {
     transactions, totalIncome, totalExpense, netWorth, goldValue, coinValue, silverValue,
     financialHealthScore, userName, setUserName, marketPrices, savingsGoals,
     monthlyBudget, showGregorian, reminders, generateReminders,
-    refresh,
+    refresh, deleteTransaction,
   } = useApp();
 
   // Live market data (Navasan) — the same shared query as the advisor Market
@@ -40,6 +55,7 @@ export default function DashboardScreen() {
 
   const [editNameModal, setEditNameModal] = useState(false);
   const [nameValue, setNameValue] = useState(userName);
+  const [txnMenu, setTxnMenu] = useState<TxnMenuState | null>(null);
 
   const [refreshing, setRefreshing] = React.useState(false);
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -72,6 +88,58 @@ export default function DashboardScreen() {
   }, [transactions, today.shamsi]);
 
   const recentTransactions = useMemo(() => transactions.slice(0, 5), [transactions]);
+
+  const openTxnMenu = useCallback((t: (typeof transactions)[number], point: { pageX: number; pageY: number }) => {
+    setTxnMenu({
+      id: t.id,
+      description: t.description,
+      type: t.type,
+      amount: t.amount,
+      category: t.category,
+      shamsiDate: t.shamsiDate,
+      pageX: point.pageX,
+      pageY: point.pageY,
+    });
+    if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  }, []);
+
+  const viewTxn = useCallback(() => {
+    if (!txnMenu) return;
+    const cat = categories.find(c => c.id === txnMenu.category);
+    Alert.alert(
+      txnMenu.description || 'تراکنش',
+      [
+        `نوع: ${txnMenu.type === 'income' ? 'درآمد' : 'هزینه'}`,
+        `مبلغ: ${formatNumber(txnMenu.amount)} تومان`,
+        `دسته‌بندی: ${cat?.name ?? 'سایر'}`,
+        `تاریخ: ${txnMenu.shamsiDate}`,
+      ].join('\n'),
+    );
+    setTxnMenu(null);
+  }, [txnMenu]);
+
+  const editTxn = useCallback(() => {
+    if (!txnMenu) return;
+    router.push({ pathname: '/edit-transaction', params: { id: txnMenu.id } });
+    setTxnMenu(null);
+  }, [txnMenu, router]);
+
+  const confirmDeleteTxn = useCallback(() => {
+    if (!txnMenu) return;
+    const { id, description } = txnMenu;
+    setTxnMenu(null);
+    Alert.alert('حذف تراکنش', `«${description}» حذف شود؟ این عمل قابل بازگشت نیست.`, [
+      { text: 'انصراف', style: 'cancel' },
+      {
+        text: 'حذف',
+        style: 'destructive',
+        onPress: () => {
+          if (Platform.OS !== 'web') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+          deleteTransaction(id);
+        },
+      },
+    ]);
+  }, [txnMenu, deleteTransaction]);
 
   const monthlySpent = useMemo(() =>
     transactions.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0),
@@ -503,6 +571,14 @@ export default function DashboardScreen() {
                   <Text style={[styles.transactionAmount, { color: isIncome ? colors.profit : colors.loss }]}>
                     {isIncome ? '+' : '-'}{formatNumber(t.amount)}
                   </Text>
+                  <TouchableOpacity
+                    style={styles.txnMenuBtn}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    onPress={(e) => openTxnMenu(t, e.nativeEvent)}
+                    testID={`txn-menu-${t.id}`}
+                  >
+                    <MoreVertical color={colors.textMuted} size={20} />
+                  </TouchableOpacity>
                 </View>
               );
             })}
@@ -524,6 +600,40 @@ export default function DashboardScreen() {
           <View style={{ height: 30 }} />
         </Animated.View>
       </ScrollView>
+
+      {txnMenu && (
+        <Modal transparent visible animationType="fade" onRequestClose={() => setTxnMenu(null)}>
+          <TouchableOpacity style={styles.txnMenuBackdrop} activeOpacity={1} onPress={() => setTxnMenu(null)}>
+            <View
+              style={[
+                styles.txnMenuCard,
+                {
+                  top: Math.min(txnMenu.pageY + 6, Dimensions.get('window').height - TXN_MENU_HEIGHT_ESTIMATE - 24),
+                  left: Math.min(
+                    Math.max(12, txnMenu.pageX - TXN_MENU_WIDTH + 24),
+                    Dimensions.get('window').width - TXN_MENU_WIDTH - 12,
+                  ),
+                },
+              ]}
+            >
+              <TouchableOpacity style={styles.txnMenuItem} activeOpacity={0.7} onPress={viewTxn}>
+                <Eye color={colors.gold} size={18} />
+                <Text style={styles.txnMenuItemText}>مشاهده</Text>
+              </TouchableOpacity>
+              <View style={styles.txnMenuDivider} />
+              <TouchableOpacity style={styles.txnMenuItem} activeOpacity={0.7} onPress={editTxn}>
+                <Pencil color={colors.accent} size={18} />
+                <Text style={styles.txnMenuItemText}>ویرایش</Text>
+              </TouchableOpacity>
+              <View style={styles.txnMenuDivider} />
+              <TouchableOpacity style={styles.txnMenuItem} activeOpacity={0.7} onPress={confirmDeleteTxn}>
+                <Trash2 color={colors.loss} size={18} />
+                <Text style={[styles.txnMenuItemText, { color: colors.loss }]}>حذف</Text>
+              </TouchableOpacity>
+            </View>
+          </TouchableOpacity>
+        </Modal>
+      )}
 
       <Modal visible={editNameModal} transparent animationType="fade" onRequestClose={() => setEditNameModal(false)}>
         <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -1113,5 +1223,49 @@ const styles = StyleSheet.create({
     fontSize: fontSize.xs,
     color: colors.textMuted,
     textAlign: 'right',
+  },
+  txnMenuBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+  },
+  txnMenuBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+  },
+  txnMenuCard: {
+    position: 'absolute' as const,
+    width: TXN_MENU_WIDTH,
+    borderRadius: borderRadius.lg,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    elevation: 12,
+  },
+  txnMenuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+  },
+  txnMenuItemText: {
+    flex: 1,
+    fontSize: fontSize.sm,
+    fontWeight: '600' as const,
+    color: colors.text,
+    textAlign: 'right',
+  },
+  txnMenuDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.border,
   },
 });

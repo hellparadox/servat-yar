@@ -1,7 +1,6 @@
 import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Animated, Platform,
-  Modal, Share, Alert, Dimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +8,6 @@ import * as Haptics from 'expo-haptics';
 import {
   Plus, Search, Trash2, ChevronLeft, ChevronRight, PieChart, List,
   Briefcase, Laptop, Gift, Home, UtensilsCrossed, Car, FileText, ShoppingBag, Heart, BookOpen, Music, PiggyBank, BarChart3, CreditCard, MoreHorizontal, TrendingUp, ArrowUpDown,
-  MoreVertical, Eye, Share2,
 } from 'lucide-react-native';
 import { useApp } from '@/providers/AppProvider';
 import { colors, spacing, borderRadius, fontSize } from '@/constants/theme';
@@ -33,22 +31,6 @@ function parseShamsiDate(shamsi: string): { jy: number; jm: number; jd: number }
   return { jy: parseInt(parts[0]), jm: parseInt(parts[1]), jd: parseInt(parts[2]) };
 }
 
-const REPORT_MENU_WIDTH = 190;
-const REPORT_MENU_HEIGHT_ESTIMATE = 130;
-
-interface RecentReportMonth {
-  jy: number;
-  jm: number;
-  income: number;
-  expense: number;
-  count: number;
-}
-
-interface ReportMenuState extends RecentReportMonth {
-  pageX: number;
-  pageY: number;
-}
-
 export default function TransactionsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -62,8 +44,6 @@ export default function TransactionsScreen() {
   const todayShamsi = useMemo(() => getShamsiToday(), []);
   const [reportMonth, setReportMonth] = useState(todayShamsi.jm);
   const [reportYear, setReportYear] = useState(todayShamsi.jy);
-  const reportsScrollRef = useRef<ScrollView | null>(null);
-  const [reportMenu, setReportMenu] = useState<ReportMenuState | null>(null);
 
   useEffect(() => {
     const anim = Animated.timing(fadeAnim, { toValue: 1, duration: 500, useNativeDriver: true });
@@ -103,62 +83,6 @@ export default function TransactionsScreen() {
     monthTransactions.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0),
     [monthTransactions]
   );
-
-  const recentReportMonths = useMemo<RecentReportMonth[]>(() => {
-    const map = new Map<string, RecentReportMonth>();
-    transactions.forEach(t => {
-      const parsed = parseShamsiDate(t.shamsiDate);
-      if (!parsed) return;
-      const key = `${parsed.jy}-${parsed.jm}`;
-      const entry = map.get(key) ?? { jy: parsed.jy, jm: parsed.jm, income: 0, expense: 0, count: 0 };
-      if (t.type === 'income') entry.income += t.amount;
-      else if (t.type === 'expense') entry.expense += t.amount;
-      entry.count += 1;
-      map.set(key, entry);
-    });
-    return Array.from(map.values())
-      .sort((a, b) => (b.jy - a.jy) || (b.jm - a.jm))
-      .slice(0, 6);
-  }, [transactions]);
-
-  const openReportMenu = useCallback((item: RecentReportMonth, point: { pageX: number; pageY: number }) => {
-    setReportMenu({ ...item, pageX: point.pageX, pageY: point.pageY });
-    if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }, []);
-
-  const viewReportMonth = useCallback((jy: number, jm: number) => {
-    setReportYear(jy);
-    setReportMonth(jm);
-    setReportMenu(null);
-    requestAnimationFrame(() => reportsScrollRef.current?.scrollTo({ y: 0, animated: true }));
-  }, []);
-
-  const shareReportMonth = useCallback(async (item: RecentReportMonth) => {
-    const balance = item.income - item.expense;
-    const message = [
-      `گزارش مالی ${getShamsiMonthName(item.jm)} ${toPersianDigits(String(item.jy))}`,
-      `درآمد: ${toPersianDigits(formatNumber(item.income))} تومان`,
-      `هزینه: ${toPersianDigits(formatNumber(item.expense))} تومان`,
-      `تراز: ${toPersianDigits(formatNumber(balance))} تومان`,
-      '— ساخته‌شده با ثروت‌یار',
-    ].join('\n');
-    setReportMenu(null);
-    if (Platform.OS === 'web') {
-      const nav = navigator as Navigator & { share?: (data: { title?: string; text?: string }) => Promise<void> };
-      if (typeof nav.share === 'function') {
-        try { await nav.share({ title: 'گزارش مالی', text: message }); } catch { /* cancelled */ }
-        return;
-      }
-      try {
-        await navigator.clipboard.writeText(message);
-        Alert.alert('کپی شد', 'خلاصه گزارش در حافظه موقت کپی شد.');
-      } catch {
-        Alert.alert('خطا', 'اشتراک‌گذاری در دسترس نیست.');
-      }
-      return;
-    }
-    try { await Share.share({ message }); } catch { /* user cancelled */ }
-  }, []);
 
   const monthBalance = monthIncome - monthExpense;
   const savingsRate = monthIncome > 0 ? ((monthIncome - monthExpense) / monthIncome * 100) : 0;
@@ -370,7 +294,7 @@ export default function TransactionsScreen() {
     const sortedDays = Array.from(dailyData.entries()).sort((a, b) => a[0] - b[0]);
 
     return (
-      <ScrollView ref={reportsScrollRef} style={styles.list} showsVerticalScrollIndicator={false}>
+      <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
         <View style={styles.monthNav}>
           <TouchableOpacity onPress={handleNextMonth} style={styles.monthNavBtn}>
             <ChevronRight color={colors.gold} size={22} />
@@ -605,35 +529,6 @@ export default function TransactionsScreen() {
           </View>
         )}
 
-        {recentReportMonths.length > 0 && (
-          <View>
-            <Text style={styles.recentReportsTitle}>گزارش‌های اخیر</Text>
-            {recentReportMonths.map(item => {
-              const key = `${item.jy}-${item.jm}`;
-              const isCurrent = item.jy === reportYear && item.jm === reportMonth;
-              return (
-                <View key={key} style={[styles.recentReportCard, isCurrent && styles.recentReportCardActive]}>
-                  <View style={styles.recentReportInfo}>
-                    <Text style={styles.recentReportTitle}>
-                      {getShamsiMonthName(item.jm)} {toPersianDigits(String(item.jy))}
-                    </Text>
-                    <Text style={styles.recentReportSub}>
-                      {toPersianDigits(String(item.count))} تراکنش  •  درآمد {abbreviateNumber(item.income)}  •  هزینه {abbreviateNumber(item.expense)}
-                    </Text>
-                  </View>
-                  <TouchableOpacity
-                    style={styles.recentReportMenuBtn}
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                    onPress={(e) => openReportMenu(item, e.nativeEvent)}
-                  >
-                    <MoreVertical color={colors.textMuted} size={20} />
-                  </TouchableOpacity>
-                </View>
-              );
-            })}
-          </View>
-        )}
-
         <View style={{ height: 30 }} />
       </ScrollView>
     );
@@ -671,43 +566,6 @@ export default function TransactionsScreen() {
 
         {viewMode === 'list' ? renderListView() : renderReportsView()}
       </Animated.View>
-
-      {reportMenu && (
-        <Modal transparent visible animationType="fade" onRequestClose={() => setReportMenu(null)}>
-          <TouchableOpacity style={styles.menuBackdrop} activeOpacity={1} onPress={() => setReportMenu(null)}>
-            <View
-              style={[
-                styles.reportMenuCard,
-                {
-                  top: Math.min(reportMenu.pageY + 6, Dimensions.get('window').height - REPORT_MENU_HEIGHT_ESTIMATE - 24),
-                  left: Math.min(
-                    Math.max(12, reportMenu.pageX - REPORT_MENU_WIDTH + 24),
-                    Dimensions.get('window').width - REPORT_MENU_WIDTH - 12,
-                  ),
-                },
-              ]}
-            >
-              <TouchableOpacity
-                style={styles.reportMenuItem}
-                activeOpacity={0.7}
-                onPress={() => viewReportMonth(reportMenu.jy, reportMenu.jm)}
-              >
-                <Eye color={colors.gold} size={18} />
-                <Text style={styles.reportMenuItemText}>مشاهده گزارش</Text>
-              </TouchableOpacity>
-              <View style={styles.reportMenuDivider} />
-              <TouchableOpacity
-                style={styles.reportMenuItem}
-                activeOpacity={0.7}
-                onPress={() => void shareReportMonth(reportMenu)}
-              >
-                <Share2 color={colors.gold} size={18} />
-                <Text style={styles.reportMenuItemText}>اشتراک‌گذاری</Text>
-              </TouchableOpacity>
-            </View>
-          </TouchableOpacity>
-        </Modal>
-      )}
     </View>
   );
 }
@@ -1239,85 +1097,5 @@ const styles = StyleSheet.create({
   emptyReportText: {
     fontSize: fontSize.lg,
     color: colors.textMuted,
-  },
-  recentReportsTitle: {
-    fontSize: fontSize.lg,
-    fontWeight: '700' as const,
-    color: colors.text,
-    textAlign: 'right',
-    marginTop: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  recentReportCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.card,
-    borderRadius: borderRadius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  recentReportCardActive: {
-    borderColor: colors.gold,
-  },
-  recentReportInfo: {
-    flex: 1,
-  },
-  recentReportTitle: {
-    fontSize: fontSize.md,
-    fontWeight: '700' as const,
-    color: colors.text,
-    textAlign: 'right',
-  },
-  recentReportSub: {
-    fontSize: fontSize.xs,
-    color: colors.textMuted,
-    textAlign: 'right',
-    marginTop: 4,
-  },
-  recentReportMenuBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-  },
-  menuBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-  },
-  reportMenuCard: {
-    position: 'absolute' as const,
-    width: REPORT_MENU_WIDTH,
-    borderRadius: borderRadius.lg,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingVertical: spacing.xs,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.35,
-    shadowRadius: 16,
-    elevation: 12,
-  },
-  reportMenuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: 12,
-    paddingHorizontal: spacing.md,
-  },
-  reportMenuItemText: {
-    flex: 1,
-    fontSize: fontSize.sm,
-    fontWeight: '600' as const,
-    color: colors.text,
-    textAlign: 'right',
-  },
-  reportMenuDivider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border,
   },
 });
