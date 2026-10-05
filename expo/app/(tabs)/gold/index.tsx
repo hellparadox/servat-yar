@@ -14,6 +14,7 @@ import {
 import { useApp } from '@/providers/AppProvider';
 import { colors, spacing, borderRadius, fontSize } from '@/constants/theme';
 import { formatNumber } from '@/utils/formatters';
+import { useMarketData } from '@/hooks/useMarketData';
 
 type CalcMode = 'buy' | 'sell' | 'melt' | 'karat';
 type MetalTab = 'gold' | 'silver' | 'coins' | 'inventory';
@@ -65,9 +66,38 @@ export default function GoldScreen() {
     anim.start();
   }, [fadeAnim]);
 
-  const gold18kPrice = useMemo(() => marketPrices.find(p => p.id === 'mp3')?.price ?? 4200000, [marketPrices]);
-  const goldCoinPrice = useMemo(() => marketPrices.find(p => p.id === 'mp4')?.price ?? 42000000, [marketPrices]);
+  // Live Navasan snapshot shared with the Market tab. Gold-18k and the full coin show the
+  // live quote automatically; a manual edit overrides it until the NEXT feed update;
+  // the manual price remains the offline fallback. Silver / 24k stay manual as before.
+  const { rows: liveMarketRows, marketData: liveMarketData } = useMarketData(marketPrices);
+  const [priceOverrides, setPriceOverrides] = useState<Record<string, { value: number; fetchedAt: number }>>({});
+
+  // A manual override survives only until a newer feed snapshot arrives, then live wins again.
+  useEffect(() => {
+    setPriceOverrides(prev => {
+      const next: Record<string, { value: number; fetchedAt: number }> = {};
+      let changed = false;
+      for (const key of Object.keys(prev)) {
+        if (prev[key].fetchedAt >= liveMarketData.fetchedAt) {
+          next[key] = prev[key];
+        } else {
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [liveMarketData.fetchedAt]);
+
+  const manualGold18Price = useMemo(() => marketPrices.find(p => p.id === 'mp3')?.price ?? 4200000, [marketPrices]);
+  const manualCoinPrice = useMemo(() => marketPrices.find(p => p.id === 'mp4')?.price ?? 42000000, [marketPrices]);
   const silverPrice = useMemo(() => marketPrices.find(p => p.id === 'mp5')?.price ?? 52000, [marketPrices]);
+
+  const liveGold18 = liveMarketRows.find(r => r.id === 'mp3');
+  const liveCoin = liveMarketRows.find(r => r.id === 'mp4');
+  const gold18kPrice = priceOverrides['mp3']?.value ?? liveGold18?.price ?? manualGold18Price;
+  const goldCoinPrice = priceOverrides['mp4']?.value ?? liveCoin?.price ?? manualCoinPrice;
+  const isGold18Live = !priceOverrides['mp3'] && Boolean(liveGold18?.isLive);
+  const isCoinLive = !priceOverrides['mp4'] && Boolean(liveCoin?.isLive);
 
   const karatPrices: Record<number, number> = useMemo(() => ({
     18: gold18kPrice,
@@ -186,12 +216,14 @@ export default function GoldScreen() {
       return;
     }
     updateMarketPrice(editingPriceId, newPrice);
+    // Manual override wins over the live quote until the next feed update
+    setPriceOverrides(prev => ({ ...prev, [editingPriceId]: { value: newPrice, fetchedAt: liveMarketData.fetchedAt } }));
     if (Platform.OS !== 'web') {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
     setEditPriceModal(false);
     console.log('Price updated:', editingPriceId, newPrice);
-  }, [editPriceValue, editingPriceId, updateMarketPrice]);
+  }, [editPriceValue, editingPriceId, updateMarketPrice, liveMarketData.fetchedAt]);
 
   const handleDeleteGold = useCallback((id: string, name: string) => {
     Alert.alert('حذف', `آیا از حذف "${name}" مطمئنید؟`, [
@@ -332,6 +364,12 @@ export default function GoldScreen() {
               activeOpacity={0.7}
             >
               <View style={styles.priceCardHeader}>
+                {isGold18Live && (
+                  <View style={styles.liveBadge}>
+                    <View style={styles.liveDot} />
+                    <Text style={styles.liveBadgeText}>لحظه‌ای</Text>
+                  </View>
+                )}
                 <Edit3 color={colors.textMuted} size={12} />
                 <Gem color={colors.gold} size={20} />
               </View>
@@ -361,6 +399,12 @@ export default function GoldScreen() {
               activeOpacity={0.7}
             >
               <View style={styles.priceCardHeader}>
+                {isCoinLive && (
+                  <View style={styles.liveBadge}>
+                    <View style={styles.liveDot} />
+                    <Text style={styles.liveBadgeText}>لحظه‌ای</Text>
+                  </View>
+                )}
                 <Edit3 color={colors.textMuted} size={12} />
                 <Coins color={colors.gold} size={20} />
               </View>
@@ -376,7 +420,7 @@ export default function GoldScreen() {
             </View>
           </View>
 
-          <Text style={styles.editHint}>برای ویرایش قیمت‌ها روی کارت‌ها ضربه بزنید</Text>
+          <Text style={styles.editHint}>برای ویرایش دستی روی کارت‌ها ضربه بزنید — کارت‌های لحظه‌ای با هر به‌روزرسانی بازار، قیمت دستی را جایگزین می‌کنند</Text>
 
           <View style={styles.tabRow}>
             {([
@@ -884,6 +928,11 @@ export default function GoldScreen() {
             <Text style={styles.modalPreview}>
               {formatNumber(parseInt(editPriceValue) || 0)} تومان
             </Text>
+            {((editingPriceId === 'mp3' && isGold18Live) || (editingPriceId === 'mp4' && isCoinLive)) && (
+              <Text style={styles.modalLiveHint}>
+                قیمت لحظه‌ای فعال است — قیمت دستی تا به‌روزرسانی بعدی بازار اعمال می‌شود
+              </Text>
+            )}
           </View>
         </View>
       </Modal>
@@ -1065,6 +1114,32 @@ const styles = StyleSheet.create({
     color: colors.text,
     textAlign: 'center',
     marginTop: spacing.sm,
+  },
+  liveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.profit + '20',
+    borderRadius: 99,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  liveDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: colors.profit,
+  },
+  liveBadgeText: {
+    fontSize: fontSize.xs,
+    color: colors.profit,
+    fontWeight: '600' as const,
+  },
+  modalLiveHint: {
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
+    textAlign: 'center',
+    marginTop: 6,
   },
   priceCards: {
     flexDirection: 'row',
