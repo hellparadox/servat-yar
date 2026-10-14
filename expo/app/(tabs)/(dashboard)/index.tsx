@@ -87,7 +87,21 @@ export default function DashboardScreen() {
     return inc - exp;
   }, [transactions, today.shamsi]);
 
-  const recentTransactions = useMemo(() => transactions.slice(0, 5), [transactions]);
+  // تراکنش‌های اخیر = newest first: transaction date DESC, cloud row version
+  // (updatedAt, the closest client-side proxy for created_at) DESC as tiebreak.
+  // The raw array is in insertion/server order, so a plain slice(0, 5) showed
+  // the OLDEST rows.
+  const recentTransactions = useMemo(
+    () =>
+      [...transactions]
+        .sort((a, b) => {
+          const byDate = (b.date || '').localeCompare(a.date || '');
+          if (byDate !== 0) return byDate;
+          return (b.updatedAt || '').localeCompare(a.updatedAt || '');
+        })
+        .slice(0, 5),
+    [transactions]
+  );
 
   const openTxnMenu = useCallback((t: (typeof transactions)[number], point: { pageX: number; pageY: number }) => {
     setTxnMenu({
