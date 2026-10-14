@@ -6,7 +6,7 @@ import createContextHook from '@nkzw/create-context-hook';
 import {
   Transaction, GoldItem, CoinItem, SilverItem, Installment, Bill,
   Subscription, SavingsGoal, Debt, MarketPrice, PriceAlert, RiskProfile, InvestmentHorizon, SharedUser,
-  SecuritySettings, Reminder,
+  SecuritySettings, Reminder, Account, Transfer,
 } from '@/types';
 import {
   sampleMarketPrices,
@@ -18,8 +18,11 @@ import {
   clearPendingId, syncProfile, syncTableToCloud,
 } from '@/lib/cloudSync';
 import { subscribeRealtime } from '@/lib/realtime';
+import { supabase } from '@/lib/supabase';
 
 const STORAGE_KEYS = {
+  accounts: 'wp_accounts',
+  transfers: 'wp_transfers',
   transactions: 'wp_transactions',
   goldItems: 'wp_gold_items',
   coinItems: 'wp_coin_items',
@@ -71,6 +74,8 @@ async function saveData<T>(key: string, data: T): Promise<T> {
 export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable-line rork/general-context-optimization
   const { user } = useAuth();
 
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [transfers, setTransfers] = useState<Transfer[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [goldItems, setGoldItems] = useState<GoldItem[]>([]);
   const [coinItems, setCoinItems] = useState<CoinItem[]>([]);
@@ -120,6 +125,8 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
       // user's Supabase tables. A fresh boot starts empty until the pull below
       // mirrors the server; the app never invents a financial row.
       const results = await Promise.all([
+        loadData<Account[]>(STORAGE_KEYS.accounts, []),
+        loadData<Transfer[]>(STORAGE_KEYS.transfers, []),
         loadData<Transaction[]>(STORAGE_KEYS.transactions, []),
         loadData<GoldItem[]>(STORAGE_KEYS.goldItems, []),
         loadData<CoinItem[]>(STORAGE_KEYS.coinItems, []),
@@ -148,8 +155,8 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
         }),
         loadData<Reminder[]>(STORAGE_KEYS.reminders, []),
       ]);
-      let [t, g, c, si, i, b, sub, sg, d, mp, pa, rp, ih, un, ho] = results;
-      const secSettings = results[20] as SecuritySettings;
+      let [acc, tr, t, g, c, si, i, b, sub, sg, d, mp, pa, rp, ih, un, ho] = results;
+      const secSettings = results[22] as SecuritySettings;
 
       // Try to load PIN from SecureStore as backup
       let pinHash = secSettings.pinHash;
@@ -169,6 +176,8 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
           await syncProfile(user);
           const merged = await pullCloudData(user.id);
           if (merged) {
+            acc = merged.accounts;
+            tr = merged.transfers;
             t = merged.transactions;
             g = merged.goldItems;
             c = merged.coinItems;
@@ -185,6 +194,8 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
           }
           if (!(await isCloudSeeded(user.id))) {
             await seedCloudFromLocal({
+              accounts: acc as Account[],
+              transfers: tr as Transfer[],
               transactions: t as Transaction[],
               goldItems: g as GoldItem[],
               coinItems: c as CoinItem[],
@@ -204,6 +215,8 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
       }
 
       return {
+        acc: acc as Account[],
+        tr: tr as Transfer[],
         t: t as Transaction[],
         g: g as GoldItem[],
         c: c as CoinItem[],
@@ -219,13 +232,13 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
         ih: ih as InvestmentHorizon,
         un: un as string,
         ho: ho as boolean,
-        mb: results[15] as number,
-        sg2: results[16] as boolean,
-        pan: results[17] as string,
-        ib: results[18] as number,
-        su: results[19] as SharedUser[],
+        mb: results[17] as number,
+        sg2: results[18] as boolean,
+        pan: results[19] as string,
+        ib: results[20] as number,
+        su: results[21] as SharedUser[],
         sec: { ...secSettings, pinHash },
-        rem: results[21] as Reminder[],
+        rem: results[23] as Reminder[],
       };
     },
   });
@@ -233,6 +246,8 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
   useEffect(() => {
     if (dataQuery.data) {
       const data = dataQuery.data;
+      setAccounts(data.acc);
+      setTransfers(data.tr);
       setTransactions(data.t);
       setGoldItems(data.g);
       setCoinItems(data.c);
@@ -293,6 +308,8 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
         return next;
       });
     switch (table) {
+      case 'accounts': remove(setAccounts, STORAGE_KEYS.accounts); break;
+      case 'transfers': remove(setTransfers, STORAGE_KEYS.transfers); break;
       case 'transactions': remove(setTransactions, STORAGE_KEYS.transactions); break;
       case 'gold_items': remove(setGoldItems, STORAGE_KEYS.goldItems); break;
       case 'coin_items': remove(setCoinItems, STORAGE_KEYS.coinItems); break;
@@ -584,6 +601,103 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
     });
   }, [saveMutation]);
 
+  const addAccount = useCallback((name: string, balance: number) => {
+    const account: Account = { id: `acc-${Date.now()}`, name: name.trim(), balance };
+    setAccounts(prev => {
+      const updated = [...prev, account];
+      saveMutation.mutate({ key: STORAGE_KEYS.accounts, data: updated });
+      return updated;
+    });
+  }, [saveMutation]);
+
+  const renameAccount = useCallback((id: string, name: string) => {
+    setAccounts(prev => {
+      const updated = prev.map(a => a.id === id ? { ...a, name: name.trim() } : a);
+      saveMutation.mutate({ key: STORAGE_KEYS.accounts, data: updated });
+      return updated;
+    });
+  }, [saveMutation]);
+
+  /** Local delete; the full-array cloud sync removes the server row too.
+   * Callers must confirm first and only delete balance-0 accounts. */
+  const deleteAccount = useCallback((id: string) => {
+    setAccounts(prev => {
+      const updated = prev.filter(a => a.id !== id);
+      saveMutation.mutate({ key: STORAGE_KEYS.accounts, data: updated });
+      return updated;
+    });
+  }, [saveMutation]);
+
+  /**
+   * Transfer between the user's own accounts. NEVER touches the transactions
+   * table — income/expense totals and reports are unaffected.
+   *
+   * Locally atomic: balances + the transfers row update in one synchronous
+   * pass and persist together. Server-side atomic: the perform_transfer RPC
+   * applies both balance changes and the transfers row in ONE transaction
+   * (row-locks the accounts, validates amount/balance/identity inside it).
+   * If the RPC fails (e.g. offline), the balances are absolute values pushed
+   * through the regular pending-push queue, so a later retry converges to
+   * the same end state.
+   */
+  const transferMoney = useCallback(async (params: {
+    fromAccountId: string;
+    toAccountId: string;
+    amount: number;
+    date: string;
+    shamsiDate: string;
+    note?: string;
+  }): Promise<{ ok: boolean; error?: string; warning?: string }> => {
+    const { fromAccountId, toAccountId, amount, date, shamsiDate, note } = params;
+    if (fromAccountId === toAccountId) return { ok: false, error: 'حساب مبدأ و مقصد باید متفاوت باشند' };
+    if (!(amount > 0)) return { ok: false, error: 'مبلغ باید بزرگ‌تر از صفر باشد' };
+    const source = accounts.find(a => a.id === fromAccountId);
+    const dest = accounts.find(a => a.id === toAccountId);
+    if (!source || !dest) return { ok: false, error: 'حساب یافت نشد' };
+    if (source.balance < amount) return { ok: false, error: 'موجودی حساب مبدأ کافی نیست' };
+
+    const transfer: Transfer = {
+      id: `trf-${Date.now()}`,
+      fromAccountId,
+      toAccountId,
+      amount,
+      date,
+      shamsiDate,
+      note: note?.trim() || undefined,
+      createdAt: new Date().toISOString(),
+    };
+    const nextAccounts = accounts.map(a => {
+      if (a.id === fromAccountId) return { ...a, balance: a.balance - amount };
+      if (a.id === toAccountId) return { ...a, balance: a.balance + amount };
+      return a;
+    });
+    const nextTransfers = [transfer, ...transfers];
+
+    setAccounts(nextAccounts);
+    setTransfers(nextTransfers);
+    saveMutation.mutate({ key: STORAGE_KEYS.accounts, data: nextAccounts });
+    saveMutation.mutate({ key: STORAGE_KEYS.transfers, data: nextTransfers });
+
+    let warning: string | undefined;
+    try {
+      const { error } = await supabase.rpc('perform_transfer', {
+        p_transfer_id: transfer.id,
+        p_from_account_id: fromAccountId,
+        p_to_account_id: toAccountId,
+        p_amount: amount,
+        p_date: date,
+        p_shamsi_date: shamsiDate,
+        p_note: note?.trim() || null,
+      });
+      if (error) throw new Error(error.message);
+    } catch (err) {
+      // Local state is applied and queued for retry — surface but never crash.
+      warning = err instanceof Error ? err.message : 'انتقال در صف همگام‌سازی قرار گرفت';
+      console.error('Transfer RPC failed (queued for retry):', warning);
+    }
+    return { ok: true, warning };
+  }, [accounts, transfers, saveMutation]);
+
   const setRiskProfile = useCallback((profile: RiskProfile) => {
     setRiskProfileState(profile);
     saveMutation.mutate({ key: STORAGE_KEYS.riskProfile, data: profile });
@@ -800,6 +914,8 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
       await SecureStore.deleteItemAsync('wealthpilot_pin_hash');
     } catch { /* not stored */ }
 
+    setAccounts([]);
+    setTransfers([]);
     setTransactions([]);
     setGoldItems([]);
     setCoinItems([]);
@@ -904,6 +1020,7 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
   }, [totalIncome, totalExpense, debts, installments, goldItems, coinItems, silverItems, savingsGoals, bills]);
 
   return {
+    accounts, addAccount, renameAccount, deleteAccount, transfers, transferMoney,
     transactions, addTransaction, updateTransaction, deleteTransaction,
     goldItems, addGoldItem, updateGoldItem, deleteGoldItem,
     coinItems, addCoinItem, deleteCoinItem, updateCoinItem,

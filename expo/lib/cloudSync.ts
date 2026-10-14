@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase';
 import { getValidAccessToken } from '@/lib/authToken';
 import {
   Transaction, TransactionType, CurrencyType, GoldItem, CoinItem, SilverItem,
-  Installment, Bill, Subscription, SavingsGoal, Debt, PriceAlert,
+  Installment, Bill, Subscription, SavingsGoal, Debt, PriceAlert, Account, Transfer,
 } from '@/types';
 
 type Row = Record<string, unknown>;
@@ -251,6 +251,44 @@ const REGISTRY: Record<string, EntitySync> = {
       updatedAt: String(r.updated_at ?? ''),
     })),
   },
+  wp_accounts: {
+    table: 'accounts',
+    toRows: (data, userId) => (data as Account[]).map(a => ({
+      id: a.id,
+      user_id: userId,
+      name: a.name,
+      balance: a.balance,
+    })),
+    fromRows: rows => rows.map(r => ({
+      id: String(r.id),
+      name: String(r.name ?? ''),
+      balance: Number(r.balance) || 0,
+      updatedAt: String(r.updated_at ?? ''),
+    })),
+  },
+  wp_transfers: {
+    table: 'transfers',
+    toRows: (data, userId) => (data as Transfer[]).map(t => ({
+      id: t.id,
+      user_id: userId,
+      from_account_id: t.fromAccountId,
+      to_account_id: t.toAccountId,
+      amount: t.amount,
+      date: t.date,
+      shamsi_date: t.shamsiDate,
+      note: t.note ?? null,
+    })),
+    fromRows: rows => rows.map(r => ({
+      id: String(r.id),
+      fromAccountId: String(r.from_account_id ?? ''),
+      toAccountId: String(r.to_account_id ?? ''),
+      amount: Number(r.amount) || 0,
+      date: String(r.date ?? ''),
+      shamsiDate: String(r.shamsi_date ?? ''),
+      note: (r.note as string | null) ?? undefined,
+      createdAt: String(r.created_at ?? ''),
+    })),
+  },
   wp_price_alerts: {
     table: 'price_alerts',
     toRows: (data, userId) => (data as PriceAlert[]).map(a => ({
@@ -273,6 +311,8 @@ const REGISTRY: Record<string, EntitySync> = {
 };
 
 export interface CloudData {
+  accounts: Account[];
+  transfers: Transfer[];
   transactions: Transaction[];
   goldItems: GoldItem[];
   coinItems: CoinItem[];
@@ -286,6 +326,7 @@ export interface CloudData {
 }
 
 const ENTITY_KEYS = [
+  'wp_accounts', 'wp_transfers',
   'wp_transactions', 'wp_gold_items', 'wp_coin_items', 'wp_silver_items',
   'wp_installments', 'wp_bills', 'wp_subscriptions', 'wp_savings_goals',
   'wp_debts', 'wp_price_alerts',
@@ -378,16 +419,18 @@ export async function fetchCloudData(userId: string): Promise<CloudData | null> 
       }
     }
     const data: CloudData = {
-      transactions: REGISTRY['wp_transactions'].fromRows(results[0].data as Row[]) as Transaction[],
-      goldItems: REGISTRY['wp_gold_items'].fromRows(results[1].data as Row[]) as GoldItem[],
-      coinItems: REGISTRY['wp_coin_items'].fromRows(results[2].data as Row[]) as CoinItem[],
-      silverItems: REGISTRY['wp_silver_items'].fromRows(results[3].data as Row[]) as SilverItem[],
-      installments: REGISTRY['wp_installments'].fromRows(results[4].data as Row[]) as Installment[],
-      bills: REGISTRY['wp_bills'].fromRows(results[5].data as Row[]) as Bill[],
-      subscriptions: REGISTRY['wp_subscriptions'].fromRows(results[6].data as Row[]) as Subscription[],
-      savingsGoals: REGISTRY['wp_savings_goals'].fromRows(results[7].data as Row[]) as SavingsGoal[],
-      debts: REGISTRY['wp_debts'].fromRows(results[8].data as Row[]) as Debt[],
-      priceAlerts: REGISTRY['wp_price_alerts'].fromRows(results[9].data as Row[]) as PriceAlert[],
+      accounts: REGISTRY['wp_accounts'].fromRows(results[0].data as Row[]) as Account[],
+      transfers: REGISTRY['wp_transfers'].fromRows(results[1].data as Row[]) as Transfer[],
+      transactions: REGISTRY['wp_transactions'].fromRows(results[2].data as Row[]) as Transaction[],
+      goldItems: REGISTRY['wp_gold_items'].fromRows(results[3].data as Row[]) as GoldItem[],
+      coinItems: REGISTRY['wp_coin_items'].fromRows(results[4].data as Row[]) as CoinItem[],
+      silverItems: REGISTRY['wp_silver_items'].fromRows(results[5].data as Row[]) as SilverItem[],
+      installments: REGISTRY['wp_installments'].fromRows(results[6].data as Row[]) as Installment[],
+      bills: REGISTRY['wp_bills'].fromRows(results[7].data as Row[]) as Bill[],
+      subscriptions: REGISTRY['wp_subscriptions'].fromRows(results[8].data as Row[]) as Subscription[],
+      savingsGoals: REGISTRY['wp_savings_goals'].fromRows(results[9].data as Row[]) as SavingsGoal[],
+      debts: REGISTRY['wp_debts'].fromRows(results[10].data as Row[]) as Debt[],
+      priceAlerts: REGISTRY['wp_price_alerts'].fromRows(results[11].data as Row[]) as PriceAlert[],
     };
     const counts = tables.map((t, i) => `${t}=${(results[i].data as Row[]).length}`).join(', ');
     console.log(`Cloud pull OK: ${counts}`);
@@ -479,6 +522,8 @@ export async function markCloudSeeded(userId: string): Promise<void> {
  * Supabase survives a fresh install or a missing seed flag. */
 export async function seedCloudFromLocal(local: CloudData, userId: string): Promise<void> {
   await Promise.all([
+    syncTableToCloud('wp_accounts', local.accounts, userId, { skipDeleteMissing: true }),
+    syncTableToCloud('wp_transfers', local.transfers, userId, { skipDeleteMissing: true }),
     syncTableToCloud('wp_transactions', local.transactions, userId, { skipDeleteMissing: true }),
     syncTableToCloud('wp_gold_items', local.goldItems, userId, { skipDeleteMissing: true }),
     syncTableToCloud('wp_coin_items', local.coinItems, userId, { skipDeleteMissing: true }),
@@ -539,6 +584,8 @@ function isNewer(a: string, b: string): boolean {
 type MergeableRow = { id: string; updatedAt?: string };
 
 const MERGE_FIELDS: Array<{ field: keyof CloudData; storageKey: string }> = [
+  { field: 'accounts', storageKey: 'wp_accounts' },
+  { field: 'transfers', storageKey: 'wp_transfers' },
   { field: 'transactions', storageKey: 'wp_transactions' },
   { field: 'goldItems', storageKey: 'wp_gold_items' },
   { field: 'coinItems', storageKey: 'wp_coin_items' },

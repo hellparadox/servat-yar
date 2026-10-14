@@ -174,6 +174,28 @@ export interface SecuritySettings {
   autoLockTimeout: number;
 }
 
+export interface Account {
+  id: string;
+  name: string;
+  /** Current balance in toman. */
+  balance: number;
+  /** Cloud row version — set when the row is pulled from Supabase (merge support). */
+  updatedAt?: string;
+}
+
+export interface Transfer {
+  id: string;
+  fromAccountId: string;
+  toAccountId: string;
+  /** Moved amount in toman (> 0). */
+  amount: number;
+  /** Gregorian date, YYYY-MM-DD. */
+  date: string;
+  shamsiDate: string;
+  note?: string;
+  createdAt?: string;
+}
+
 export interface Reminder {
   id: string;
   title: string;
