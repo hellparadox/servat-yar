@@ -9,15 +9,13 @@ import {
   SecuritySettings, Reminder,
 } from '@/types';
 import {
-  sampleTransactions, sampleGoldItems, sampleCoinItems, sampleInstallments,
-  sampleBills, sampleSubscriptions, sampleSavingsGoals, sampleDebts,
-  sampleMarketPrices, samplePriceAlerts,
+  sampleMarketPrices,
 } from '@/constants/mockData';
 import * as SecureStore from 'expo-secure-store';
 import { useAuth } from '@/hooks/useAuth';
 import {
   deleteAllCloudData, isCloudSeeded, isEntityKey, pullCloudData, seedCloudFromLocal,
-  syncProfile, syncTableToCloud,
+  clearPendingId, syncProfile, syncTableToCloud,
 } from '@/lib/cloudSync';
 import { subscribeRealtime } from '@/lib/realtime';
 
@@ -118,20 +116,21 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
     // channel might miss (drops, races) without user action.
     refetchInterval: user ? 60_000 : false,
     queryFn: async () => {
-      // After a full wipe (WIPED_KEY set) the app boots EMPTY — demo/sample data never returns.
-      const wiped = (await AsyncStorage.getItem(WIPED_KEY)) === '1';
+      // NO sample/demo fallbacks — the local store is a pure cache of the
+      // user's Supabase tables. A fresh boot starts empty until the pull below
+      // mirrors the server; the app never invents a financial row.
       const results = await Promise.all([
-        loadData(STORAGE_KEYS.transactions, wiped ? [] : sampleTransactions),
-        loadData(STORAGE_KEYS.goldItems, wiped ? [] : sampleGoldItems),
-        loadData(STORAGE_KEYS.coinItems, wiped ? [] : sampleCoinItems),
+        loadData<Transaction[]>(STORAGE_KEYS.transactions, []),
+        loadData<GoldItem[]>(STORAGE_KEYS.goldItems, []),
+        loadData<CoinItem[]>(STORAGE_KEYS.coinItems, []),
         loadData<SilverItem[]>(STORAGE_KEYS.silverItems, []),
-        loadData(STORAGE_KEYS.installments, wiped ? [] : sampleInstallments),
-        loadData(STORAGE_KEYS.bills, wiped ? [] : sampleBills),
-        loadData(STORAGE_KEYS.subscriptions, wiped ? [] : sampleSubscriptions),
-        loadData(STORAGE_KEYS.savingsGoals, wiped ? [] : sampleSavingsGoals),
-        loadData(STORAGE_KEYS.debts, wiped ? [] : sampleDebts),
-        loadData(STORAGE_KEYS.marketPrices, sampleMarketPrices),
-        loadData(STORAGE_KEYS.priceAlerts, wiped ? [] : samplePriceAlerts),
+        loadData<Installment[]>(STORAGE_KEYS.installments, []),
+        loadData<Bill[]>(STORAGE_KEYS.bills, []),
+        loadData<Subscription[]>(STORAGE_KEYS.subscriptions, []),
+        loadData<SavingsGoal[]>(STORAGE_KEYS.savingsGoals, []),
+        loadData<Debt[]>(STORAGE_KEYS.debts, []),
+        loadData<MarketPrice[]>(STORAGE_KEYS.marketPrices, sampleMarketPrices),
+        loadData<PriceAlert[]>(STORAGE_KEYS.priceAlerts, []),
         loadData<RiskProfile>(STORAGE_KEYS.riskProfile, 'moderate'),
         loadData<InvestmentHorizon>(STORAGE_KEYS.investmentHorizon, 'medium'),
         loadData<string>(STORAGE_KEYS.userName, 'کاربر'),
@@ -305,6 +304,7 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
       case 'debts': remove(setDebts, STORAGE_KEYS.debts); break;
       case 'price_alerts': remove(setPriceAlerts, STORAGE_KEYS.priceAlerts); break;
     }
+    void clearPendingId(table, id);
   }, []);
   useEffect(() => {
     if (!user) return;

@@ -1,4 +1,4 @@
-import { Transaction, GoldItem, CoinItem, Installment, Bill, Subscription, SavingsGoal, Debt, MarketPrice, Category, PriceAlert } from '@/types';
+import { MarketPrice, Category } from '@/types';
 
 export const categories: Category[] = [
   { id: 'salary', name: 'حقوق', icon: 'Briefcase', color: '#4FC3F7', type: 'income' },
@@ -20,63 +20,12 @@ export const categories: Category[] = [
   { id: 'other', name: 'سایر', icon: 'MoreHorizontal', color: '#90A4AE', type: 'expense' },
 ];
 
-export const sampleTransactions: Transaction[] = [
-  { id: '1', type: 'income', amount: 45000000, currency: 'toman', category: 'salary', categoryIcon: 'Briefcase', description: 'حقوق اسفند ماه', date: '2026-02-20', shamsiDate: '۱۴۰۴/۱۲/۰۱', isRecurring: true, recurringInterval: 'monthly' },
-  { id: '2', type: 'expense', amount: 15000000, currency: 'toman', category: 'rent', categoryIcon: 'Home', description: 'اجاره ماهانه', date: '2026-02-20', shamsiDate: '۱۴۰۴/۱۲/۰۱', isRecurring: true, recurringInterval: 'monthly' },
-  { id: '3', type: 'expense', amount: 850000, currency: 'toman', category: 'food', categoryIcon: 'UtensilsCrossed', description: 'خرید هفتگی میوه و سبزیجات', date: '2026-02-22', shamsiDate: '۱۴۰۴/۱۲/۰۳', isRecurring: false },
-  { id: '4', type: 'expense', amount: 2500000, currency: 'toman', category: 'shopping', categoryIcon: 'ShoppingBag', description: 'خرید لباس زمستانی', date: '2026-02-22', shamsiDate: '۱۴۰۴/۱۲/۰۳', isRecurring: false },
-  { id: '5', type: 'income', amount: 8000000, currency: 'toman', category: 'freelance', categoryIcon: 'Laptop', description: 'پروژه طراحی وبسایت', date: '2026-02-24', shamsiDate: '۱۴۰۴/۱۲/۰۵', isRecurring: false },
-  { id: '6', type: 'expense', amount: 450000, currency: 'toman', category: 'transport', categoryIcon: 'Car', description: 'بنزین و عوارض', date: '2026-02-25', shamsiDate: '۱۴۰۴/۱۲/۰۶', isRecurring: false },
-  { id: '7', type: 'expense', amount: 3200000, currency: 'toman', category: 'bills', categoryIcon: 'FileText', description: 'قبض برق و گاز', date: '2026-02-26', shamsiDate: '۱۴۰۴/۱۲/۰۷', isRecurring: false },
-  { id: '8', type: 'expense', amount: 1800000, currency: 'toman', category: 'health', categoryIcon: 'Heart', description: 'ویزیت دکتر و دارو', date: '2026-02-27', shamsiDate: '۱۴۰۴/۱۲/۰۸', isRecurring: false },
-  { id: '9', type: 'expense', amount: 5500000, currency: 'toman', category: 'installment', categoryIcon: 'CreditCard', description: 'قسط ماشین', date: '2026-02-28', shamsiDate: '۱۴۰۴/۱۲/۰۹', isRecurring: true, recurringInterval: 'monthly' },
-  { id: '10', type: 'income', amount: 3000000, currency: 'toman', category: 'gift', categoryIcon: 'Gift', description: 'عیدی از پدربزرگ', date: '2026-03-01', shamsiDate: '۱۴۰۴/۱۲/۱۰', isRecurring: false },
-  { id: '11', type: 'expense', amount: 950000, currency: 'toman', category: 'entertainment', categoryIcon: 'Music', description: 'بلیط سینما و شام', date: '2026-03-02', shamsiDate: '۱۴۰۴/۱۲/۱۱', isRecurring: false },
-  { id: '12', type: 'expense', amount: 4200000, currency: 'toman', category: 'education', categoryIcon: 'BookOpen', description: 'دوره آنلاین برنامه‌نویسی', date: '2026-03-03', shamsiDate: '۱۴۰۴/۱۲/۱۲', isRecurring: false },
-  { id: '13', type: 'expense', amount: 680000, currency: 'toman', category: 'food', categoryIcon: 'UtensilsCrossed', description: 'رستوران با دوستان', date: '2026-03-04', shamsiDate: '۱۴۰۴/۱۲/۱۳', isRecurring: false },
-  { id: '14', type: 'income', amount: 12000000, currency: 'toman', category: 'investment_return', categoryIcon: 'TrendingUp', description: 'سود فروش سهام', date: '2026-03-05', shamsiDate: '۱۴۰۴/۱۲/۱۴', isRecurring: false },
-  { id: '15', type: 'expense', amount: 7800000, currency: 'toman', category: 'savings', categoryIcon: 'PiggyBank', description: 'واریز به حساب پس‌انداز', date: '2026-03-06', shamsiDate: '۱۴۰۴/۱۲/۱۵', isRecurring: true, recurringInterval: 'monthly' },
-  { id: '16', type: 'expense', amount: 1200000, currency: 'toman', category: 'shopping', categoryIcon: 'ShoppingBag', description: 'لوازم آرایشی و بهداشتی', date: '2026-03-07', shamsiDate: '۱۴۰۴/۱۲/۱۶', isRecurring: false },
-  { id: '17', type: 'expense', amount: 350000, currency: 'toman', category: 'transport', categoryIcon: 'Car', description: 'اسنپ', date: '2026-03-08', shamsiDate: '۱۴۰۴/۱۲/۱۷', isRecurring: false },
-  { id: '18', type: 'income', amount: 5500000, currency: 'toman', category: 'rent_income', categoryIcon: 'Home', description: 'اجاره ملک', date: '2026-03-09', shamsiDate: '۱۴۰۴/۱۲/۱۸', isRecurring: true, recurringInterval: 'monthly' },
-];
-
-export const sampleGoldItems: GoldItem[] = [
-  { id: 'g1', name: 'دستبند طلا', type: 'jewelry', karat: 18, weight: 12, purchasePrice: 42000000, purchaseDate: '2025-10-07', shamsiPurchaseDate: '۱۴۰۴/۰۷/۱۵' },
-  { id: 'g2', name: 'انگشتر طلا', type: 'jewelry', karat: 18, weight: 4.5, purchasePrice: 15750000, purchaseDate: '2025-11-24', shamsiPurchaseDate: '۱۴۰۴/۰۹/۰۳' },
-];
-
-export const sampleCoinItems: CoinItem[] = [
-  { id: 'c1', name: 'سکه تمام بهار آزادی', type: 'full', quantity: 1, purchasePrice: 38500000, purchaseDate: '2025-11-24', shamsiPurchaseDate: '۱۴۰۴/۰۹/۰۳' },
-];
-
-export const sampleInstallments: Installment[] = [
-  { id: 'i1', lenderName: 'بانک ملت — وام خودرو', totalAmount: 132000000, monthlyPayment: 5500000, totalInstallments: 24, paidInstallments: 8, dueDay: 15, interestRate: 18, notes: 'وام خرید خودرو پراید', startDate: '2025-07-23', shamsiStartDate: '۱۴۰۴/۰۵/۰۱' },
-  { id: 'i2', lenderName: 'فروشگاه — اقساط گوشی', totalAmount: 24000000, monthlyPayment: 2000000, totalInstallments: 12, paidInstallments: 5, dueDay: 5, notes: 'آیفون ۱۵', startDate: '2025-10-23', shamsiStartDate: '۱۴۰۴/۰۸/۰۱' },
-];
-
-export const sampleBills: Bill[] = [
-  { id: 'b1', name: 'قبض برق', type: 'electricity', amount: 850000, dueDate: '2026-03-15', shamsiDueDate: '۱۴۰۴/۱۲/۲۴', isPaid: false, isRecurring: true, reminderDays: 1 },
-  { id: 'b2', name: 'قبض گاز', type: 'gas', amount: 1200000, dueDate: '2026-03-10', shamsiDueDate: '۱۴۰۴/۱۲/۱۹', isPaid: true, isRecurring: true, reminderDays: 1 },
-  { id: 'b3', name: 'اینترنت', type: 'internet', amount: 450000, dueDate: '2026-03-20', shamsiDueDate: '۱۴۰۴/۱۲/۲۹', isPaid: false, isRecurring: true, reminderDays: 2 },
-  { id: 'b4', name: 'بیمه ماشین', type: 'insurance', amount: 8500000, dueDate: '2026-04-10', shamsiDueDate: '۱۴۰۵/۰۱/۲۱', isPaid: false, isRecurring: false, reminderDays: 3 },
-];
-
-export const sampleSubscriptions: Subscription[] = [
-  { id: 's1', name: 'فیلیمو', amount: 159000, billingCycle: 'monthly', nextPaymentDate: '2026-03-25', shamsiNextPaymentDate: '۱۴۰۵/۰۱/۰۵', isActive: true },
-  { id: 's2', name: 'اسپاتیفای', amount: 250000, billingCycle: 'monthly', nextPaymentDate: '2026-03-20', shamsiNextPaymentDate: '۱۴۰۴/۱۲/۲۹', isActive: true },
-  { id: 's3', name: 'باشگاه ورزشی', amount: 2500000, billingCycle: 'monthly', nextPaymentDate: '2026-03-18', shamsiNextPaymentDate: '۱۴۰۴/۱۲/۲۷', isActive: true },
-];
-
-export const sampleSavingsGoals: SavingsGoal[] = [
-  { id: 'sg1', name: 'سفر استانبول', targetAmount: 80000000, currentAmount: 48000000, deadline: '2026-06-22', shamsiDeadline: '۱۴۰۵/۰۴/۰۱', category: 'travel', icon: 'Plane' },
-  { id: 'sg2', name: 'صندوق اضطراری', targetAmount: 200000000, currentAmount: 85000000, deadline: '2026-09-22', shamsiDeadline: '۱۴۰۵/۰۷/۰۱', category: 'emergency', icon: 'Shield' },
-];
-
-export const sampleDebts: Debt[] = [
-  { id: 'd1', personName: 'علی محمدی', amount: 5000000, paidAmount: 0, type: 'receivable', date: '2026-02-22', shamsiDate: '۱۴۰۴/۱۲/۰۳', dueDate: '2026-03-21', shamsiDueDate: '۱۴۰۵/۰۱/۰۱', isSettled: false },
-  { id: 'd2', personName: 'مریم احمدی', amount: 3000000, paidAmount: 1000000, type: 'owed', date: '2026-01-21', shamsiDate: '۱۴۰۴/۱۱/۰۱', isSettled: false },
-];
+// NOTE: There are intentionally NO sample/demo financial rows (transactions,
+// gold/coin/silver items, installments, bills, subscriptions, savings goals,
+// debts, price alerts) anywhere in the codebase. The local store is a pure
+// cache of the user's Supabase tables — the app never invents a financial row.
+// `sampleMarketPrices` below is market REFERENCE data (fallback quotes for the
+// market UI when the live feed is unreachable), not user entity data.
 
 export const sampleMarketPrices: MarketPrice[] = [
   { id: 'mp1', name: 'USD', nameFa: 'دلار آمریکا', price: 72000, change24h: 500, changePercent: 0.7, icon: 'DollarSign', sparkline: [70500, 71000, 71200, 71800, 72000, 71500, 72000] },
@@ -87,11 +36,6 @@ export const sampleMarketPrices: MarketPrice[] = [
   { id: 'mp6', name: 'BTC', nameFa: 'بیت‌کوین', price: 6800000000, change24h: 150000000, changePercent: 2.25, icon: 'Bitcoin', sparkline: [6500000000, 6600000000, 6650000000, 6700000000, 6750000000, 6780000000, 6800000000] },
   { id: 'mp7', name: 'ETH', nameFa: 'اتریوم', price: 245000000, change24h: -5000000, changePercent: -2.0, icon: 'Hexagon', sparkline: [250000000, 248000000, 246000000, 245000000, 243000000, 244000000, 245000000] },
   { id: 'mp8', name: 'USDT', nameFa: 'تتر', price: 71800, change24h: 200, changePercent: 0.28, icon: 'CircleDollarSign', sparkline: [71500, 71600, 71700, 71800, 71700, 71800, 71800] },
-];
-
-export const samplePriceAlerts: PriceAlert[] = [
-  { id: 'pa1', asset: 'طلای ۱۸ عیار', targetPrice: 4500000, condition: 'above', isActive: true },
-  { id: 'pa2', asset: 'بیت‌کوین', targetPrice: 6000000000, condition: 'below', isActive: true },
 ];
 
 export const financialTips = [

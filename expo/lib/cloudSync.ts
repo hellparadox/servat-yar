@@ -311,6 +311,17 @@ export async function syncTableToCloud(
   if (!entity || !userId) return;
 
   const rows = entity.toRows(data, userId);
+  const rowIds = rows.map(r => String(r.id));
+
+  // Pending-push bookkeeping: every id in this save is marked unconfirmed
+  // BEFORE the push, so a concurrent/failed pull always keeps these user
+  // rows. A successful push below prunes the marks back down. On upsert
+  // failure the marks survive — the next save retries exactly these rows
+  // (retrying a failed push of a user-created row on a flaky network is
+  // expected behavior; the bug was WHAT got retried, not the retry).
+  const pending = await loadPendingIds(entity.table);
+  for (const id of rowIds) pending.add(id);
+  await savePendingIds(entity.table, pending);
 
   if (rows.length > 0) {
     const { error } = await supabase.from(entity.table).upsert(rows);
@@ -333,6 +344,9 @@ export async function syncTableToCloud(
       console.error(`Cloud delete failed (${entity.table}):`, deleteError.message);
     }
   }
+
+  // Push confirmed: these ids are on the server — no longer pending.
+  await savePendingIds(entity.table, rowIds);
 }
 
 /** Fetches every entity table for the signed-in user; null when offline/error. */
@@ -408,6 +422,40 @@ async function saveSyncedIds(table: string, ids: Iterable<string>): Promise<void
   try {
     await AsyncStorage.setItem(syncedIdsKey(table), JSON.stringify([...ids]));
   } catch { /* non-fatal */ }
+}
+
+/**
+ * Per-table set of row ids created/edited IN THE APP that are not yet
+ * CONFIRMED present on the server (pending push). A pull keeps pending rows
+ * (user work in flight — never silently dropped) and deletes every OTHER
+ * local row absent from the server, so the local store is an exact mirror
+ * of the server plus at most these in-flight rows. Phantom/default rows can
+ * therefore never survive a pull.
+ */
+const pendingIdsKey = (table: string) => `wp_pending_push_${table}`;
+
+async function loadPendingIds(table: string): Promise<Set<string>> {
+  try {
+    const raw = await AsyncStorage.getItem(pendingIdsKey(table));
+    if (raw === null) return new Set<string>();
+    const parsed = JSON.parse(raw) as unknown;
+    return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
+  } catch {
+    return new Set<string>();
+  }
+}
+
+async function savePendingIds(table: string, ids: Iterable<string>): Promise<void> {
+  try {
+    await AsyncStorage.setItem(pendingIdsKey(table), JSON.stringify([...ids]));
+  } catch { /* non-fatal */ }
+}
+
+/** Clears one row's pending-push mark when its server deletion arrives via realtime. */
+export async function clearPendingId(table: string, id: string): Promise<void> {
+  const pending = await loadPendingIds(table);
+  if (!pending.delete(String(id))) return;
+  await savePendingIds(table, pending);
 }
 
 /** Records row ids as confirmed-present on the server after a successful upsert. */
@@ -510,16 +558,17 @@ const MERGE_FIELDS: Array<{ field: keyof CloudData; storageKey: string }> = [
  * (locally-created rows are pushed immediately, so cloud is at least as new —
  * this is what makes rows inserted directly in Supabase appear in the app).
  *
- * Server-side DELETIONS propagate too: a local row whose id is in the synced
- * set (confirmed on the server by a previous pull or push) but missing from
- * this fetch is removed from local storage. Rows never synced (created
- * offline, not yet pushed) are always kept, so a pull can never destroy
- * unsynced work. On a table's very first pull (no synced set stored) only
- * local rows carrying an `updatedAt` timestamp — i.e. rows that came from the
- * cloud at some point — are eligible for deletion, which cleanly retires
- * pre-existing zombies from before deletion tracking existed. Merged arrays
- * are persisted back so the merge survives offline boots. Returns null when
- * the fetch fails — nothing is written in that case.
+ * EXACT SERVER MIRROR rule: after a successful pull the local store equals
+ * the server rows plus ONLY pending-push user creations (created/edited in
+ * the app, not yet confirmed on the server). Every other local row absent
+ * from the fetch is deleted — server rows deleted remotely, AND any phantom/
+ * default/synthetic row that ever ended up in local storage. (The previous
+ * rule "rows never synced are always kept" let phantom rows survive forever
+ * and was the root cause of ghost entries like a debt that never existed on
+ * the server.) A pending row that is also in the synced set is NOT kept: the
+ * synced set is server-confirmed truth, so a server-side deletion wins.
+ * Merged arrays are persisted back so the mirror survives offline boots.
+ * Returns null when the fetch fails — nothing is written in that case.
  */
 export async function pullCloudData(userId: string): Promise<CloudData | null> {
   const cloud = await fetchCloudData(userId);
@@ -537,7 +586,7 @@ export async function pullCloudData(userId: string): Promise<CloudData | null> {
     }
     if (!Array.isArray(local)) local = [];
 
-    const { ids: synced, stored: syncedStored } = await loadSyncedIds(table);
+    const { ids: synced } = await loadSyncedIds(table);
     const byId = new Map(local.map(row => [String(row.id), row]));
     const result: MergeableRow[] = [...local];
     const cloudRows = cloud[field] as unknown as MergeableRow[];
@@ -551,20 +600,26 @@ export async function pullCloudData(userId: string): Promise<CloudData | null> {
       else result.push(cloudRow);
     }
 
-    // Drop rows deleted on the server: known-synced ids missing from the
-    // fetch. Never-synced rows are kept (see docstring for the bootstrap rule).
+    // EXACT SERVER MIRROR: drop every local row absent from this fetch,
+    // except pending-push user creations (kept and retried by the next save).
     const cloudIds = new Set(cloudRows.map(row => String(row.id)));
+    const pending = await loadPendingIds(table);
+    let dropped = 0;
     for (let i = result.length - 1; i >= 0; i--) {
       const row = result[i];
-      const knownSynced = synced.has(String(row.id)) || (!syncedStored && Boolean(row.updatedAt));
-      if (knownSynced && !cloudIds.has(String(row.id))) {
-        synced.delete(String(row.id));
-        result.splice(i, 1);
-      }
+      if (cloudIds.has(String(row.id))) continue;
+      const isPendingUserRow = pending.has(String(row.id)) && !synced.has(String(row.id));
+      if (isPendingUserRow) continue;
+      synced.delete(String(row.id));
+      pending.delete(String(row.id));
+      result.splice(i, 1);
+      dropped++;
     }
-    // The synced set now mirrors exactly what the server holds; locally-only
-    // kept rows stay unmarked until a push confirms them.
+    if (dropped > 0) console.log(`Cloud pull mirror (${table}): dropped ${dropped} local row(s) absent from server`);
+    // The synced set now mirrors exactly what the server holds; pending rows
+    // stay unmarked until a push confirms them.
     await saveSyncedIds(table, cloudIds);
+    await savePendingIds(table, pending);
 
     await AsyncStorage.setItem(storageKey, JSON.stringify(result));
     merged[field] = result;
