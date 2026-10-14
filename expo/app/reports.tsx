@@ -15,6 +15,7 @@ import { formatNumber, abbreviateNumber } from '@/utils/formatters';
 import { BarChart, PieChart, LineChart } from '@/components/Charts';
 import { CategorySummary, MonthlySummary } from '@/types';
 import { categories } from '@/constants/mockData';
+import { buildBudgetSlices, BUDGET_GROUP_META, BudgetGroup } from '@/utils/budgetClassification';
 
 type TabType = 'trends' | 'categories' | 'breakdown';
 
@@ -23,33 +24,6 @@ export default function ReportsScreen() {
   const router = useRouter();
   const { transactions, totalIncome, totalExpense, marketPrices } = useApp();
   const [activeTab, setActiveTab] = useState<TabType>('trends');
-
-  const categorySummary = useMemo<CategorySummary[]>(() => {
-    const expenseTransactions = transactions.filter(t => t.type === 'expense');
-    const total = expenseTransactions.reduce((s, t) => s + t.amount, 0);
-    const summaryMap = new Map<string, { total: number; count: number }>();
-
-    expenseTransactions.forEach(t => {
-      const key = t.category;
-      const existing = summaryMap.get(key) || { total: 0, count: 0 };
-      existing.total += t.amount;
-      existing.count += 1;
-      summaryMap.set(key, existing);
-    });
-
-    return Array.from(summaryMap.entries()).map(([catId, data]) => {
-      const cat = categories.find(c => c.id === catId);
-      return {
-        categoryId: catId,
-        categoryName: cat?.name ?? catId,
-        icon: cat?.icon ?? 'MoreHorizontal',
-        color: cat?.color ?? colors.textMuted,
-        total: data.total,
-        percent: total > 0 ? (data.total / total) * 100 : 0,
-        count: data.count,
-      };
-    }).sort((a, b) => b.total - a.total);
-  }, [transactions]);
 
   const incomeSummary = useMemo<CategorySummary[]>(() => {
     const incomeTransactions = transactions.filter(t => t.type === 'income');
@@ -103,15 +77,27 @@ export default function ReportsScreen() {
   const recentMonths = useMemo(() => monthlySummary.slice(-6), [monthlySummary]);
   const allMonths = useMemo(() => monthlySummary.slice(-8), [monthlySummary]);
 
+  // Expense pie: regular budgets (خرجی خانه / وام‌ها / اجاره خانه / خرج‌های خرد)
+  // as main slices + one «سایر» slice for every one-off — a single large
+  // one-off payment can never appear as its own slice.
+  const budgetSlices = useMemo(
+    () => buildBudgetSlices(transactions, BUDGET_GROUP_META.other.color),
+    [transactions]
+  );
+
   const pieData = useMemo(() => {
-    const palette = ['#4FC3F7', '#FFB74D', '#F48FB1', '#EF5350', '#BA68C8', '#AED581', '#64B5F6', '#FF8A65', '#90A4AE'];
-    return categorySummary.map((c, i) => ({
-      label: c.categoryName,
-      value: c.total,
-      color: c.color || palette[i % palette.length],
-      icon: c.icon,
+    return budgetSlices.map(s => ({ label: s.label, value: s.value, color: s.color, icon: 'MoreHorizontal' }));
+  }, [budgetSlices]);
+
+  const budgetSummary = useMemo(() => {
+    const total = transactions.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+    return budgetSlices.map(s => ({
+      label: s.label,
+      color: s.color,
+      total: s.value,
+      percent: total > 0 ? (s.value / total) * 100 : 0,
     }));
-  }, [categorySummary]);
+  }, [budgetSlices, transactions]);
 
   const incomePieData = useMemo(() => {
     const palette = ['#00E676', '#69F0AE', '#4FC3F7', '#81C784', '#F48FB1', '#FFD700', '#CE93D8'];
@@ -261,10 +247,10 @@ export default function ReportsScreen() {
                 <View>
                   <PieChart data={pieData} size={200} />
                   <View style={styles.catTable}>
-                    {categorySummary.map((cat, i) => (
+                    {budgetSummary.map((cat, i) => (
                       <View key={i} style={styles.catRow}>
                         <View style={[styles.catDot, { backgroundColor: cat.color }]} />
-                        <Text style={styles.catName} numberOfLines={1}>{cat.categoryName}</Text>
+                        <Text style={styles.catName} numberOfLines={1}>{cat.label}</Text>
                         <Text style={styles.catPercent}>{cat.percent.toFixed(1)}%</Text>
                         <Text style={styles.catValue}>{abbreviateNumber(cat.total)}</Text>
                       </View>

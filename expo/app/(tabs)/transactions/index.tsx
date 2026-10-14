@@ -63,7 +63,12 @@ export default function TransactionsScreen() {
         categories.find(c => c.id === t.category)?.name.includes(q)
       );
     }
-    return result;
+    // Newest first: date DESC, cloud row version as tiebreak — applies to the
+    // full list, both filter tabs, and search output alike.
+    return [...result].sort((a, b) => {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '');
+    });
   }, [transactions, filterType, searchQuery]);
 
   const monthTransactions = useMemo(() => {
