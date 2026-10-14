@@ -13,6 +13,7 @@ import { AppProvider, useApp } from "@/providers/AppProvider";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import AnimatedSplash from "@/components/AnimatedSplash";
 import SecurityLock from "@/components/SecurityLock";
+import SyncNotice from "@/components/SyncNotice";
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -167,6 +168,7 @@ export default function RootLayout() {
           <AppProvider>
             <StatusBar style="light" />
             <RootLayoutNav />
+            <SyncNotice />
           </AppProvider>
         </GestureHandlerRootView>
       </AuthProvider>

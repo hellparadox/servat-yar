@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
+import { getValidAccessToken } from '@/lib/authToken';
 import {
   Transaction, TransactionType, CurrencyType, GoldItem, CoinItem, SilverItem,
   Installment, Bill, Subscription, SavingsGoal, Debt, PriceAlert,
@@ -337,9 +338,24 @@ export async function syncTableToCloud(
 /** Fetches every entity table for the signed-in user; null when offline/error. */
 export async function fetchCloudData(userId: string): Promise<CloudData | null> {
   if (!userId) return null;
+  // HARD GUARD: never run a pull without a valid token. Without one the request
+  // executes as `anon` and RLS returns ZERO rows with HTTP 200 — indistinguishable
+  // from a genuinely empty server, and a 0-row "success" would make pullCloudData
+  // WIPE locally-synced rows. A missing token fails the pull explicitly instead,
+  // so local data is always kept.
+  const token = await getValidAccessToken();
+  if (!token) {
+    console.error('Cloud fetch skipped: no valid access token');
+    return null;
+  }
   const tables = ENTITY_KEYS.map(k => REGISTRY[k].table);
   try {
-    const results = await Promise.all(tables.map(table => supabase.from(table).select('*')));
+    // Explicit user_id filter on every pull — the session's user id is resolved
+    // at runtime by RLS from the same JWT, this is belt-and-braces so the fetch
+    // can never read another user's rows even if policies change.
+    const results = await Promise.all(
+      tables.map(table => supabase.from(table).select('*').eq('user_id', userId)),
+    );
     for (let i = 0; i < results.length; i++) {
       const res = results[i];
       if (res.error) {
@@ -347,7 +363,7 @@ export async function fetchCloudData(userId: string): Promise<CloudData | null> 
         return null;
       }
     }
-    return {
+    const data: CloudData = {
       transactions: REGISTRY['wp_transactions'].fromRows(results[0].data as Row[]) as Transaction[],
       goldItems: REGISTRY['wp_gold_items'].fromRows(results[1].data as Row[]) as GoldItem[],
       coinItems: REGISTRY['wp_coin_items'].fromRows(results[2].data as Row[]) as CoinItem[],
@@ -359,6 +375,9 @@ export async function fetchCloudData(userId: string): Promise<CloudData | null> 
       debts: REGISTRY['wp_debts'].fromRows(results[8].data as Row[]) as Debt[],
       priceAlerts: REGISTRY['wp_price_alerts'].fromRows(results[9].data as Row[]) as PriceAlert[],
     };
+    const counts = tables.map((t, i) => `${t}=${(results[i].data as Row[]).length}`).join(', ');
+    console.log(`Cloud pull OK: ${counts}`);
+    return data;
   } catch (err) {
     console.error('Cloud fetch failed:', err instanceof Error ? err.message : err);
     return null;

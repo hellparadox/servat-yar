@@ -17,7 +17,7 @@
     "@expo/vector-icons": "^15.0.3",
     "@nkzw/create-context-hook": "^1.1.0",
     "@react-native-async-storage/async-storage": "2.2.0",
-    "@rork-ai/toolkit-sdk": "0.3.3",
+    "@rork-ai/toolkit-sdk": "0.3.4",
     "@stardazed/streams-text-encoding": "^1.0.2",
     "@supabase/supabase-js": "^2.117.2",
     "@tanstack/react-query": "^5.83.0",
@@ -68,6 +68,6 @@
   "private": true,
   "patchedDependencies": {
     "@expo/metro-file-map@57.0.2": "patches/@expo%2Fmetro-file-map@57.0.2.patch",
-    "@rork-ai/toolkit-sdk@0.3.3": "patches/@rork-ai%2Ftoolkit-sdk@0.3.3.patch"
+    "@rork-ai/toolkit-sdk@0.3.4": "patches/@rork-ai%2Ftoolkit-sdk@0.3.4.patch"
   }
 }

@@ -101,6 +101,17 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
   });
   const [reminders, setReminders] = useState<Reminder[]>([]);
 
+  // Brief NON-BLOCKING cloud-sync failure notice: a failed pull (network/auth
+  // error) must never crash or wipe local data — it surfaces as a transient
+  // toast (see components/SyncNotice) while the local dataset stays intact.
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const syncNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showSyncNotice = useCallback((message: string) => {
+    setSyncNotice(message);
+    if (syncNoticeTimer.current) clearTimeout(syncNoticeTimer.current);
+    syncNoticeTimer.current = setTimeout(() => setSyncNotice(null), 4000);
+  }, []);
+
   const dataQuery = useQuery({
     queryKey: ['appData', user?.id ?? 'local'],
     // Fallback pull while signed in (60s): covers anything the realtime
@@ -169,6 +180,9 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
             sg = merged.savingsGoals;
             d = merged.debts;
             pa = merged.priceAlerts;
+          } else {
+            // Pull failed (network/auth): keep the local dataset, notify briefly.
+            showSyncNotice('همگام‌سازی ابری ناموفق بود — داده‌های محلی باقی ماند');
           }
           if (!(await isCloudSeeded(user.id))) {
             await seedCloudFromLocal({
@@ -186,6 +200,7 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
           }
         } catch (err) {
           console.error('Cloud data sync failed:', err instanceof Error ? err.message : err);
+          showSyncNotice('همگام‌سازی ابری ناموفق بود — داده‌های محلی باقی ماند');
         }
       }
 
@@ -914,6 +929,7 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
     totalIncome, totalExpense, goldValue, coinValue, silverValue, netWorth,
     financialHealthScore,
     refresh,
+    syncNotice,
     isLoading: dataQuery.isLoading,
   };
 });
