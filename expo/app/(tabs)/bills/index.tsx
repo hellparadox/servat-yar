@@ -830,6 +830,7 @@ const styles = StyleSheet.create({
   billCheckbox: {
     width: 28,
     height: 28,
+    flexShrink: 0,
     borderRadius: 8,
     borderWidth: 2,
     borderColor: colors.textMuted,
@@ -849,12 +850,18 @@ const styles = StyleSheet.create({
   billIcon: {
     width: 40,
     height: 40,
+    flexShrink: 0,
     borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
   },
   billInfo: {
     flex: 1,
+    // Width floor: both status badges (پرداخت شده / در انتظار) live in this
+    // column. flex:1 gives it basis 0%, so a wide amount block could squeeze
+    // it below the pill's min-content width and the Persian text would break
+    // letter-by-letter. 76px always fits one line at fontSize.xs + padding.
+    minWidth: 76,
     alignItems: 'flex-end',
   },
   billName: {
@@ -906,6 +913,7 @@ const styles = StyleSheet.create({
   },
   deleteSmallBtn: {
     padding: 6,
+    flexShrink: 0,
   },
   subSummary: {
     backgroundColor: colors.card,
