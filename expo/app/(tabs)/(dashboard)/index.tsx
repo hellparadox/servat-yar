@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import {
-  Plus, TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, Wallet, RefreshCw, Clock, Lightbulb, Settings, Check, X, Edit3, Landmark,
+  Plus, TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, Wallet, RefreshCw, Clock, Lightbulb, Settings, Check, X, Edit3, Landmark, ChevronLeft,
   Briefcase, Laptop, Gift, Home, UtensilsCrossed, Car, FileText, ShoppingBag, Heart, BookOpen, Music, PiggyBank, BarChart3, CreditCard, MoreHorizontal,
   BellRing, Banknote, Calendar, ArrowLeftRight, ChartLine, Calculator,
   Eye, Pencil, Trash2,
@@ -44,7 +44,7 @@ export default function DashboardScreen() {
   const router = useRouter();
   const {
     transactions, totalIncome, totalExpense, netWorth, goldValue, coinValue, silverValue,
-    financialHealthScore, userName, setUserName, marketPrices, savingsGoals,
+    financialHealthScore, userName, setUserName, marketPrices, savingsGoals, accounts,
     monthlyBudget, showGregorian, reminders, generateReminders,
     refresh, deleteTransaction,
   } = useApp();
@@ -286,6 +286,35 @@ export default function DashboardScreen() {
               )}
             </View>
           </LinearGradient>
+
+          {/* حساب‌های بانکی — the single entry point to /accounts (balances + transfers). */}
+          <TouchableOpacity
+            style={styles.accountsCard}
+            activeOpacity={0.8}
+            onPress={() => {
+              if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.push('/accounts');
+            }}
+            testID="accounts-entry"
+          >
+            <View style={styles.accountsCardHeader}>
+              <View style={styles.accountsCardTitleRow}>
+                <Landmark color={colors.gold} size={18} />
+                <Text style={styles.sectionTitle}>حساب‌های بانکی</Text>
+              </View>
+              <ChevronLeft color={colors.textMuted} size={18} />
+            </View>
+            {accounts.length === 0 ? (
+              <Text style={styles.accountsCardEmpty}>هنوز حسابی ثبت نکرده‌ای</Text>
+            ) : (
+              accounts.map(acc => (
+                <View key={acc.id} style={styles.accountsCardRow}>
+                  <Text style={styles.accountsCardName} numberOfLines={1}>{acc.name}</Text>
+                  <Text style={styles.accountsCardBalance}>{formatNumber(acc.balance)} تومان</Text>
+                </View>
+              ))
+            )}
+          </TouchableOpacity>
 
           <View style={styles.assetBreakdownCard}>
             <Text style={styles.sectionTitle}>ترکیب دارایی‌ها</Text>
@@ -778,6 +807,48 @@ const styles = StyleSheet.create({
   todayProfitText: {
     fontSize: fontSize.md,
     fontWeight: '600' as const,
+  },
+  accountsCard: {
+    backgroundColor: colors.card,
+    borderRadius: borderRadius.xl,
+    padding: spacing.xl,
+    marginBottom: spacing.lg,
+    borderWidth: 1,
+    borderColor: colors.gold + '40',
+  },
+  accountsCardHeader: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    marginBottom: spacing.sm,
+  },
+  accountsCardTitleRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: spacing.xs,
+  },
+  accountsCardEmpty: {
+    fontSize: fontSize.sm,
+    color: colors.textMuted,
+    marginTop: spacing.xs,
+  },
+  accountsCardRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    paddingVertical: spacing.xs + 2,
+  },
+  accountsCardName: {
+    flex: 1,
+    fontSize: fontSize.md,
+    color: colors.text,
+    fontWeight: '500' as const,
+    textAlign: 'left' as const,
+  },
+  accountsCardBalance: {
+    fontSize: fontSize.md,
+    color: colors.gold,
+    fontWeight: '700' as const,
   },
   assetBreakdownCard: {
     backgroundColor: colors.card,

@@ -9,7 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import {
   Plus, Check, Clock, AlertTriangle, CreditCard, Zap, Flame, Droplets,
-  Phone, Wifi, Shield, Home, CircleDot, Trash2, X, PlusCircle, MinusCircle, Wallet,
+  Phone, Wifi, Shield, Home, CircleDot, Trash2, X, PlusCircle, MinusCircle,
 } from 'lucide-react-native';
 import { useApp } from '@/providers/AppProvider';
 import { colors, spacing, borderRadius, fontSize } from '@/constants/theme';
@@ -181,12 +181,6 @@ export default function BillsScreen() {
         <View style={styles.header}>
           <TouchableOpacity style={styles.addButton} onPress={handleAddPress}>
             <Plus color={colors.background} size={20} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.addButton, { backgroundColor: colors.gold + '25' }]}
-            onPress={() => router.push('/accounts')}
-          >
-            <Wallet color={colors.gold} size={20} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>اقساط و یادآوری</Text>
         </View>
