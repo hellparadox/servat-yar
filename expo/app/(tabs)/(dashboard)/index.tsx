@@ -309,6 +309,9 @@ export default function DashboardScreen() {
             ) : (
               accounts.map(acc => (
                 <View key={acc.id} style={styles.accountsCardRow}>
+                  <View style={styles.accountsCardIcon}>
+                    <Landmark color={colors.gold} size={14} />
+                  </View>
                   <Text style={styles.accountsCardName} numberOfLines={1}>{acc.name}</Text>
                   <Text style={styles.accountsCardBalance}>{formatNumber(acc.balance)} تومان</Text>
                 </View>
@@ -837,6 +840,16 @@ const styles = StyleSheet.create({
     alignItems: 'center' as const,
     justifyContent: 'space-between' as const,
     paddingVertical: spacing.xs + 2,
+  },
+  accountsCardIcon: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: colors.gold + '20',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    flexShrink: 0,
+    marginRight: spacing.xs,
   },
   accountsCardName: {
     flex: 1,
