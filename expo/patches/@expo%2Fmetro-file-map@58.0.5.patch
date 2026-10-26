@@ -1,0 +1,17 @@
+diff --git a/build/watchers/FallbackWatcher.js b/build/watchers/FallbackWatcher.js
+index 6b5adbe2e8b6de2b374d990d1915a2187f4131be..0066f77021fabaf68072a9265c0b98180df67e89 100644
+--- a/build/watchers/FallbackWatcher.js
++++ b/build/watchers/FallbackWatcher.js
+@@ -429,7 +429,11 @@ class FallbackWatcher extends _AbstractWatcher.AbstractWatcher {
+     // deleted or ready to read.
+     // https://github.com/facebook/metro/issues/1001
+     // https://github.com/nodejs/node-v0.x-archive/issues/4337
+-    error.code === 'EPERM' && platform === 'win32';
++    error.code === 'EPERM' && platform === 'win32' ||
++    // RORK-PATCH: constrained sandboxes exhaust inotify limits (ENOSPC/EMFILE)
++    // or reject watches outright (EINVAL/EACCES); degrade gracefully instead
++    // of killing Metro.
++    error.code === 'EINVAL' || error.code === 'ENOSPC' || error.code === 'EMFILE' || error.code === 'EACCES';
+ }
+ /**
+  * Traverse a directory recursively calling `callback` on every directory.
