@@ -1,8 +1,8 @@
 import React, { useState, useCallback } from 'react';
+import { dismissToRoot } from "@/lib/navigation";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Platform, KeyboardAvoidingView,
 } from 'react-native';
-import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { X, Check } from 'lucide-react-native';
@@ -13,7 +13,6 @@ import { formatNumber } from '@/utils/formatters';
 
 export default function AddDebtScreen() {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
   const { addDebt } = useApp();
 
   const [personName, setPersonName] = useState('');
@@ -49,14 +48,14 @@ export default function AddDebtScreen() {
       isSettled: false,
     });
 
-    router.back();
-  }, [personName, amount, type, dueDateMonth, dueDateYear, addDebt, router]);
+    dismissToRoot();
+  }, [personName, amount, type, dueDateMonth, dueDateYear, addDebt]);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
+          <TouchableOpacity onPress={() => dismissToRoot()} style={styles.closeBtn}>
             <X color={colors.text} size={24} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>ثبت بدهی</Text>

@@ -1,8 +1,8 @@
 import React, { useState, useMemo, useCallback } from 'react';
+import { dismissToRoot } from "@/lib/navigation";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Platform,
 } from 'react-native';
-import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { X, ArrowDownUp, RefreshCw } from 'lucide-react-native';
@@ -19,7 +19,6 @@ interface CurrencyOption {
 
 export default function CurrencyConverterScreen() {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
   const { marketPrices } = useApp();
 
   const currencies = useMemo<CurrencyOption[]>(() => {
@@ -76,7 +75,7 @@ export default function CurrencyConverterScreen() {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
+        <TouchableOpacity onPress={() => dismissToRoot()} style={styles.closeBtn}>
           <X color={colors.text} size={24} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>مبدل ارز</Text>

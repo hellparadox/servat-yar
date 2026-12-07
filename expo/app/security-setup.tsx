@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { dismissToRoot } from "@/lib/navigation";
 import {
   View, Text, StyleSheet, TouchableOpacity, TextInput, Alert, Platform, Animated, DeviceEventEmitter,
 } from 'react-native';
@@ -150,7 +151,7 @@ export default function SecuritySetupScreen() {
             if (Platform.OS !== 'web') {
               void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
             }
-            router.back();
+            dismissToRoot();
           },
         },
       ]
@@ -169,7 +170,7 @@ export default function SecuritySetupScreen() {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
+        <TouchableOpacity onPress={() => dismissToRoot()} style={styles.closeBtn}>
           <X color={colors.text} size={24} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>تنظیمات امنیت</Text>
@@ -341,7 +342,7 @@ export default function SecuritySetupScreen() {
           </Text>
           <TouchableOpacity
             style={styles.doneBtn}
-            onPress={() => router.back()}
+            onPress={() => dismissToRoot()}
             activeOpacity={0.7}
           >
             <Text style={styles.doneBtnText}>بازگشت به تنظیمات</Text>

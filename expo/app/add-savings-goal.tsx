@@ -1,8 +1,8 @@
 import React, { useState, useCallback } from 'react';
+import { dismissToRoot } from "@/lib/navigation";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Platform, KeyboardAvoidingView,
 } from 'react-native';
-import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { X, Check } from 'lucide-react-native';
@@ -23,7 +23,6 @@ const goalCategories = [
 
 export default function AddSavingsGoalScreen() {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
   const { addSavingsGoal } = useApp();
 
   const [name, setName] = useState('');
@@ -54,14 +53,14 @@ export default function AddSavingsGoalScreen() {
       icon: cat?.icon ?? 'Target',
     });
 
-    router.back();
-  }, [name, targetAmount, currentAmount, category, deadlineMonth, deadlineYear, addSavingsGoal, router]);
+    dismissToRoot();
+  }, [name, targetAmount, currentAmount, category, deadlineMonth, deadlineYear, addSavingsGoal]);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
+          <TouchableOpacity onPress={() => dismissToRoot()} style={styles.closeBtn}>
             <X color={colors.text} size={24} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>هدف پس‌انداز جدید</Text>

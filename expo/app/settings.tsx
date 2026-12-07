@@ -1,4 +1,5 @@
 import React, { useState, useCallback } from 'react';
+import { dismissToRoot } from "@/lib/navigation";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert, Platform, Switch,
   Modal, ActivityIndicator, DevSettings,
@@ -220,7 +221,7 @@ export default function SettingsScreen() {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
+        <TouchableOpacity onPress={() => dismissToRoot()} style={styles.closeBtn}>
           <X color={colors.text} size={24} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>تنظیمات</Text>

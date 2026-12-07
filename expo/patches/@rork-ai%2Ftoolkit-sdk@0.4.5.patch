@@ -1,10 +1,10 @@
 diff --git a/lib/module/dev/sdk53/inspector.js b/lib/module/dev/sdk53/inspector.js
-index 3849b3cec5c3077e471323a0c5296a6f99bf0d7a..f8c38a183be4dceffcabfc69cf8b70bb298f32f7 100644
+index 05d1da4545b28fe5690b002a221cbcd2a0f55644..f24b2662f94f596037d9ff1ff8ec800f8371a2df 100644
 --- a/lib/module/dev/sdk53/inspector.js
 +++ b/lib/module/dev/sdk53/inspector.js
-@@ -12,8 +12,9 @@ import DebuggingOverlay from "react-native/Libraries/Debugging/DebuggingOverlay.
- import useSubscribeToDebuggingOverlayRegistry from "react-native/Libraries/Debugging/useSubscribeToDebuggingOverlayRegistry";
- // @ts-expect-error Private React Native API without type declarations. Available at runtime.
+@@ -14,8 +14,9 @@ import useSubscribeToDebuggingOverlayRegistry from "react-native/Libraries/Debug
+ 
+ import { bridgeMessageSchema, inspectorStateSchema, runtimeErrorFieldsSchema, runtimeErrorTextSchema } from "../inspector.schema.js";
  import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 -const getInspectorDataForViewAtPoint = require("react-native/src/private/inspector/getInspectorDataForViewAtPoint").default;
 -const InspectorOverlay = require("react-native/src/private/inspector/InspectorOverlay").default;
@@ -15,12 +15,12 @@ index 3849b3cec5c3077e471323a0c5296a6f99bf0d7a..f8c38a183be4dceffcabfc69cf8b70bb
  // exports condition blocks typed deep imports into react-native internals.
  
 diff --git a/lib/module/dev/sdk54/inspector.js b/lib/module/dev/sdk54/inspector.js
-index c1279d44128cfdeb6a00f8754db0c6351981432f..f8c38a183be4dceffcabfc69cf8b70bb298f32f7 100644
+index 107d42e2412788aa0cc3d9b3d1e82b960beeeacc..f24b2662f94f596037d9ff1ff8ec800f8371a2df 100644
 --- a/lib/module/dev/sdk54/inspector.js
 +++ b/lib/module/dev/sdk54/inspector.js
-@@ -12,8 +12,9 @@ import DebuggingOverlay from "react-native/Libraries/Debugging/DebuggingOverlay.
- import useSubscribeToDebuggingOverlayRegistry from "react-native/Libraries/Debugging/useSubscribeToDebuggingOverlayRegistry";
- // @ts-expect-error Private React Native API without type declarations. Available at runtime.
+@@ -14,8 +14,9 @@ import useSubscribeToDebuggingOverlayRegistry from "react-native/Libraries/Debug
+ 
+ import { bridgeMessageSchema, inspectorStateSchema, runtimeErrorFieldsSchema, runtimeErrorTextSchema } from "../inspector.schema.js";
  import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 -const getInspectorDataForViewAtPoint = require("react-native/src/private/devsupport/devmenu/elementinspector/getInspectorDataForViewAtPoint").default;
 -const InspectorOverlay = require("react-native/src/private/devsupport/devmenu/elementinspector/InspectorOverlay").default;

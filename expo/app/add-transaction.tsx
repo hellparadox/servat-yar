@@ -1,8 +1,8 @@
 import React, { useState, useCallback } from 'react';
+import { dismissToRoot } from "@/lib/navigation";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Platform, KeyboardAvoidingView,
 } from 'react-native';
-import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { X, Check } from 'lucide-react-native';
@@ -14,7 +14,6 @@ import type { TransactionType, CurrencyType } from '@/types';
 
 export default function AddTransactionScreen() {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
   const { addTransaction } = useApp();
 
   const [type, setType] = useState<TransactionType>('expense');
@@ -52,8 +51,8 @@ export default function AddTransactionScreen() {
       isRecurring,
     });
 
-    router.back();
-  }, [amount, type, currency, category, description, isRecurring, addTransaction, router]);
+    dismissToRoot();
+  }, [amount, type, currency, category, description, isRecurring, addTransaction]);
 
   const currencies: { key: CurrencyType; label: string }[] = [
     { key: 'toman', label: 'تومان' },
@@ -71,7 +70,7 @@ export default function AddTransactionScreen() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
+          <TouchableOpacity onPress={() => dismissToRoot()} style={styles.closeBtn}>
             <X color={colors.text} size={24} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>تراکنش جدید</Text>
@@ -84,11 +83,7 @@ export default function AddTransactionScreen() {
           <Text style={styles.dateDisplay}>{todayStr}</Text>
 
           <View style={styles.typeRow}>
-            {([
-              { key: 'income' as TransactionType, label: 'درآمد', color: colors.profit },
-              { key: 'expense' as TransactionType, label: 'هزینه', color: colors.loss },
-              { key: 'transfer' as TransactionType, label: 'انتقال', color: colors.accent },
-            ]).map(t => (
+            {([{ key: 'income' as TransactionType, label: 'درآمد', color: colors.profit }, { key: 'expense' as TransactionType, label: 'هزینه', color: colors.loss }, { key: 'transfer' as TransactionType, label: 'انتقال', color: colors.accent }]).map(t => (
               <TouchableOpacity
                 key={t.key}
                 style={[styles.typeBtn, type === t.key && { backgroundColor: t.color + '20', borderColor: t.color }]}

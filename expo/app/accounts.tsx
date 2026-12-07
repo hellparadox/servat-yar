@@ -1,9 +1,9 @@
 import React, { useState, useCallback, useMemo } from 'react';
+import { dismissToRoot } from "@/lib/navigation";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal,
   Platform, KeyboardAvoidingView, Alert,
 } from 'react-native';
-import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
@@ -41,7 +41,6 @@ function parseShamsiInput(input: string): string | null {
 
 export default function AccountsScreen() {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
   const {
     accounts, transfers, addAccount, renameAccount, deleteAccount, transferMoney,
   } = useApp();
@@ -177,15 +176,11 @@ export default function AccountsScreen() {
       Alert.alert('حذف ممکن نیست', `برای حذف، موجودی «${account.name}» باید صفر باشد.`);
       return;
     }
-    Alert.alert('حذف حساب', `آیا از حذف «${account.name}» مطمئنید؟ این عمل قابل بازگشت نیست.`, [
-      { text: 'انصراف', style: 'cancel' },
-      {
+    Alert.alert('حذف حساب', `آیا از حذف «${account.name}» مطمئنید؟ این عمل قابل بازگشت نیست.`, [{ text: 'انصراف', style: 'cancel' }, {
         text: 'حذف', style: 'destructive', onPress: () => {
           deleteAccount(account.id);
           if (Platform.OS !== 'web') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-        },
-      },
-    ]);
+        }, }]);
   }, [deleteAccount]);
 
   const renderPickerRow = (account: Account) => (
@@ -214,7 +209,7 @@ export default function AccountsScreen() {
             <Plus color={colors.gold} size={22} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>حساب‌های بانکی</Text>
-          <TouchableOpacity onPress={() => router.back()} style={styles.headerBtn}>
+          <TouchableOpacity onPress={() => dismissToRoot()} style={styles.headerBtn}>
             <X color={colors.text} size={24} />
           </TouchableOpacity>
         </View>

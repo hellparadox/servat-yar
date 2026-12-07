@@ -1,8 +1,8 @@
 import React, { useState, useCallback } from 'react';
+import { dismissToRoot } from "@/lib/navigation";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Platform, KeyboardAvoidingView,
 } from 'react-native';
-import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { X, Check } from 'lucide-react-native';
@@ -12,7 +12,6 @@ import { getShamsiToday, formatShamsiDate } from '@/utils/jalali';
 
 export default function AddGoldScreen() {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
   const { addGoldItem, addCoinItem, addSilverItem } = useApp();
 
   const [tab, setTab] = useState<'jewelry' | 'coin' | 'silver'>('jewelry');
@@ -84,14 +83,14 @@ export default function AddGoldScreen() {
       });
     }
 
-    router.back();
-  }, [tab, name, weight, karat, purchasePrice, coinType, quantity, addGoldItem, addCoinItem, addSilverItem, router]);
+    dismissToRoot();
+  }, [tab, name, weight, karat, purchasePrice, coinType, quantity, addGoldItem, addCoinItem, addSilverItem]);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
+          <TouchableOpacity onPress={() => dismissToRoot()} style={styles.closeBtn}>
             <X color={colors.text} size={24} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>افزودن طلا / نقره / سکه</Text>
@@ -187,12 +186,7 @@ export default function AddGoldScreen() {
             <>
               <Text style={styles.label}>نوع سکه</Text>
               <View style={styles.coinTypeRow}>
-                {([
-                  { key: 'full' as const, label: 'تمام' },
-                  { key: 'half' as const, label: 'نیم' },
-                  { key: 'quarter' as const, label: 'ربع' },
-                  { key: 'gerami' as const, label: 'گرمی' },
-                ]).map(ct => (
+                {([{ key: 'full' as const, label: 'تمام' }, { key: 'half' as const, label: 'نیم' }, { key: 'quarter' as const, label: 'ربع' }, { key: 'gerami' as const, label: 'گرمی' }]).map(ct => (
                   <TouchableOpacity
                     key={ct.key}
                     style={[styles.coinTypeBtn, coinType === ct.key && styles.coinTypeBtnActive]}

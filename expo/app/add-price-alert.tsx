@@ -1,8 +1,8 @@
 import React, { useState, useCallback } from 'react';
+import { dismissToRoot } from "@/lib/navigation";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Platform, KeyboardAvoidingView,
 } from 'react-native';
-import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { X, Check, TrendingUp, TrendingDown } from 'lucide-react-native';
@@ -23,7 +23,6 @@ const assetOptions = [
 
 export default function AddPriceAlertScreen() {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
   const { addPriceAlert, marketPrices } = useApp();
 
   const [selectedAsset, setSelectedAsset] = useState('طلای ۱۸ عیار');
@@ -50,14 +49,14 @@ export default function AddPriceAlertScreen() {
       isActive: true,
     });
 
-    router.back();
-  }, [selectedAsset, targetPrice, condition, addPriceAlert, router]);
+    dismissToRoot();
+  }, [selectedAsset, targetPrice, condition, addPriceAlert]);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
+          <TouchableOpacity onPress={() => dismissToRoot()} style={styles.closeBtn}>
             <X color={colors.text} size={24} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>هشدار قیمت</Text>

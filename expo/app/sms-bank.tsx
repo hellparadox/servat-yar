@@ -9,6 +9,7 @@ import { borderRadius, colors, fontSize, spacing } from '@/constants/theme';
 import { categories } from '@/constants/mockData';
 import { normalizeDigits, parseBankSms } from '@/lib/smsParser';
 import { formatShamsiDate, getShamsiToday, shamsiToGregorian, toPersianDigits } from '@/utils/jalali';
+import { dismissToRoot } from "@/lib/navigation";
 
 export default function SmsBankScreen() {
   const router = useRouter();
@@ -82,7 +83,7 @@ export default function SmsBankScreen() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.iconButton} testID="sms-bank-close">
+          <TouchableOpacity onPress={() => dismissToRoot()} style={styles.iconButton} testID="sms-bank-close">
             <X color={colors.text} size={24} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>حساب و پیامک بانکی</Text>

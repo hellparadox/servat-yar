@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useCallback } from 'react';
+import { dismissToRoot } from "@/lib/navigation";
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform,
 } from 'react-native';
@@ -331,7 +332,7 @@ export default function FinancialCalendarScreen() {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
+        <TouchableOpacity onPress={() => dismissToRoot()} style={styles.closeBtn}>
           <X color={colors.textSecondary} size={22} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>

@@ -1,8 +1,8 @@
 import React, { useMemo, useState, useCallback } from 'react';
+import { dismissToRoot } from "@/lib/navigation";
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform,
 } from 'react-native';
-import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
@@ -29,7 +29,6 @@ interface DailyProjection {
 
 export default function BalanceForecastScreen() {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
   const {
     transactions, installments, bills, subscriptions,
     totalIncome, totalExpense, initialBalance,
@@ -159,7 +158,7 @@ export default function BalanceForecastScreen() {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
+        <TouchableOpacity onPress={() => dismissToRoot()} style={styles.closeBtn}>
           <X color={colors.textSecondary} size={22} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>

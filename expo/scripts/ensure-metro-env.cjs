@@ -42,15 +42,16 @@ function expoMajor() {
   }
 }
 
-// Rork's injected dev wrapper (@rork-ai/toolkit-sdk/v53, /v54 and /v57) imports
+// Rork's injected dev wrapper (@rork-ai/toolkit-sdk/v53, /v54, /v57 and /v58) imports
 // private react-native internals that were removed in React Native 0.86 (SDK 55+),
 // which breaks the development bundle. On SDK 55+ redirect that import to a local
 // passthrough shim so the dev server can build again. The 0.3.x transformer maps
-// SDK 57 to the /v57 entry point, so it must be covered too.
+// SDK 57/58 to the /v57 (or /v58) entry point, so it must be covered too.
 const DEV_WRAPPER_MODULES = new Set([
   "@rork-ai/toolkit-sdk/v53",
   "@rork-ai/toolkit-sdk/v54",
   "@rork-ai/toolkit-sdk/v57",
+  "@rork-ai/toolkit-sdk/v58",
 ]);
 
 const rorkConfig = withRorkMetro(config);

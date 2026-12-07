@@ -1,8 +1,9 @@
 import React, { useState, useCallback, useMemo } from 'react';
+import { dismissToRoot } from "@/lib/navigation";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Platform, KeyboardAvoidingView, Alert,
 } from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { X, Check, Trash2 } from 'lucide-react-native';
@@ -13,7 +14,6 @@ import type { TransactionType, CurrencyType } from '@/types';
 
 export default function EditTransactionScreen() {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { transactions, updateTransaction, deleteTransaction } = useApp();
 
@@ -49,28 +49,25 @@ export default function EditTransactionScreen() {
       isRecurring,
     });
 
-    router.back();
-  }, [id, transaction, amount, type, currency, category, description, isRecurring, updateTransaction, router]);
+    dismissToRoot();
+  }, [id, transaction, amount, type, currency, category, description, isRecurring, updateTransaction]);
 
   const handleDelete = useCallback(() => {
     if (!id) return;
-    Alert.alert('حذف', 'آیا از حذف این تراکنش مطمئنید؟', [
-      { text: 'خیر', style: 'cancel' },
-      {
+    Alert.alert('حذف', 'آیا از حذف این تراکنش مطمئنید؟', [{ text: 'خیر', style: 'cancel' }, {
         text: 'بله', style: 'destructive', onPress: () => {
           deleteTransaction(id);
           if (Platform.OS !== 'web') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-          router.back();
+          dismissToRoot();
         }
-      },
-    ]);
-  }, [id, deleteTransaction, router]);
+      }]);
+  }, [id, deleteTransaction]);
 
   if (!transaction) {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
+          <TouchableOpacity onPress={() => dismissToRoot()} style={styles.closeBtn}>
             <X color={colors.text} size={24} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>ویرایش تراکنش</Text>
@@ -96,7 +93,7 @@ export default function EditTransactionScreen() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
+          <TouchableOpacity onPress={() => dismissToRoot()} style={styles.closeBtn}>
             <X color={colors.text} size={24} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>ویرایش تراکنش</Text>
@@ -109,11 +106,7 @@ export default function EditTransactionScreen() {
           <Text style={styles.dateDisplay}>{transaction.shamsiDate}</Text>
 
           <View style={styles.typeRow}>
-            {([
-              { key: 'income' as TransactionType, label: 'درآمد', color: colors.profit },
-              { key: 'expense' as TransactionType, label: 'هزینه', color: colors.loss },
-              { key: 'transfer' as TransactionType, label: 'انتقال', color: colors.accent },
-            ]).map(t => (
+            {([{ key: 'income' as TransactionType, label: 'درآمد', color: colors.profit }, { key: 'expense' as TransactionType, label: 'هزینه', color: colors.loss }, { key: 'transfer' as TransactionType, label: 'انتقال', color: colors.accent }]).map(t => (
               <TouchableOpacity
                 key={t.key}
                 style={[styles.typeBtn, type === t.key && { backgroundColor: t.color + '20', borderColor: t.color }]}
