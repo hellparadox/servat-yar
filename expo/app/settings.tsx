@@ -447,7 +447,7 @@ export default function SettingsScreen() {
           <View style={styles.card}>
             <TouchableOpacity
               style={styles.settingRow}
-              onPress={() => router.push('/reports')}
+              onPress={() => router.push('/financial-reports')}
               activeOpacity={0.7}
             >
               <ChevronLeft color={colors.textMuted} size={16} />

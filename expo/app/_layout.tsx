@@ -13,7 +13,7 @@ import { AppProvider, useApp } from "@/providers/AppProvider";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import AnimatedSplash from "@/components/AnimatedSplash";
 import SecurityLock from "@/components/SecurityLock";
-import SyncNotice from "@/components/SyncNotice";
+
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -22,11 +22,31 @@ const queryClient = new QueryClient();
 function RootLayoutNav() {
   const { user, isLoading: authLoading } = useAuth();
   const { hasOnboarded, isLoading, securitySettings } = useApp();
-  const [splashVisible, setSplashVisible] = useState(true);
+  const [splashVisible, setSplashVisible] = useState(false); // bisect
   const [isLocked, setIsLocked] = useState(false);
   const nativeSplashHidden = useRef(false);
   const lastActiveTime = useRef<number>(Date.now());
   const appState = useRef<AppStateStatus>('active');
+
+  // Web entry normalization: the hosted web preview can mount the app directly
+  // at a deep path (e.g. the old /reports URL) with no navigation history, so
+  // the app must always START at the tabs root. (Two root causes fixed here:
+  // the route name "reports" collided with expo-router 58's web routing and
+  // hijacked the initial route — renamed to financial-reports — and router
+  // .replace() desyncs the stack on a direct web mount, so we hard-navigate
+  // once per page load instead. Deep screens remain reachable through in-app
+  // navigation, settings → reports, but never as the entry.) Native keeps its
+  // own behavior (+native-intent.tsx already redirects system paths to '/').
+  const webEntryChecked = useRef(false);
+  useEffect(() => {
+    if (Platform.OS !== "web" || webEntryChecked.current) return;
+    if (authLoading || isLoading) return;
+    webEntryChecked.current = true;
+    const p = window.location.pathname;
+    if (p !== "/" && p !== "" && !p.endsWith("/index.html")) {
+      window.location.replace("/");
+    }
+  }, [authLoading, isLoading]);
 
   const handleSplashFinish = useCallback(() => {
     setSplashVisible(false);
@@ -151,7 +171,7 @@ function RootLayoutNav() {
       <Stack.Screen name="sms-bank" options={{ presentation: "modal", headerShown: false }} />
       <Stack.Screen name="settings" options={{ presentation: "modal", headerShown: false }} />
       <Stack.Screen name="security-setup" options={{ presentation: "modal", headerShown: false }} />
-      <Stack.Screen name="reports" options={{ presentation: "modal", headerShown: false }} />
+      <Stack.Screen name="financial-reports" options={{ presentation: "modal", headerShown: false }} />
       <Stack.Screen name="financial-calendar" options={{ presentation: "modal", headerShown: false }} />
       <Stack.Screen name="monthly-comparison" options={{ presentation: "modal", headerShown: false }} />
       <Stack.Screen name="balance-forecast" options={{ presentation: "modal", headerShown: false }} />
@@ -168,7 +188,7 @@ export default function RootLayout() {
           <AppProvider>
             <StatusBar style="light" />
             <RootLayoutNav />
-            <SyncNotice />
+            {/* SyncNotice removed for bisect */}
           </AppProvider>
         </GestureHandlerRootView>
       </AuthProvider>
