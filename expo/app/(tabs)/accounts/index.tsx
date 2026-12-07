@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import {
-  X, Plus, Wallet, Pencil, Trash2, ArrowDownLeft, ArrowUpRight,
+  ArrowRight, Plus, Wallet, Pencil, Trash2, ArrowDownLeft, ArrowUpRight,
   ArrowLeftRight, Check, Landmark,
 } from 'lucide-react-native';
 import { useApp } from '@/providers/AppProvider';
@@ -209,8 +209,9 @@ export default function AccountsScreen() {
             <Plus color={colors.gold} size={22} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>حساب‌های بانکی</Text>
+          {/* Back (RTL): history back when there is one, else the dashboard tab. */}
           <TouchableOpacity onPress={() => dismissToRoot()} style={styles.headerBtn}>
-            <X color={colors.text} size={24} />
+            <ArrowRight color={colors.text} size={24} />
           </TouchableOpacity>
         </View>
 
