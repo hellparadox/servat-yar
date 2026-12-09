@@ -3,7 +3,7 @@ import 'react-native-get-random-values';
 // Hermes has no WebCrypto either — supabase PKCE needs crypto.subtle.digest (SHA-256).
 import '@/lib/crypto-subtle-polyfill';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Stack, useNavigationContainerRef } from "expo-router";
+import { Stack, router, useRootNavigationState } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, AppStateStatus, DeviceEventEmitter, Platform } from "react-native";
@@ -13,7 +13,6 @@ import { AppProvider, useApp } from "@/providers/AppProvider";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import AnimatedSplash from "@/components/AnimatedSplash";
 import SecurityLock from "@/components/SecurityLock";
-import { setRootNavRef, type RootNavRef } from "@/lib/navigation";
 
 
 void SplashScreen.preventAutoHideAsync();
@@ -38,13 +37,6 @@ function RootLayoutNav() {
   // once per page load instead. Deep screens remain reachable through in-app
   // navigation, settings → reports, but never as the entry.) Native keeps its
   // own behavior (+native-intent.tsx already redirects system paths to '/').
-  // Give lib/navigation.ts access to the root navigation ref so dismissToRoot()
-  // can do a full stack reset on native when there is no history.
-  const navRef = useNavigationContainerRef();
-  useEffect(() => {
-    setRootNavRef(navRef as unknown as RootNavRef);
-  }, [navRef]);
-
   const webEntryChecked = useRef(false);
   useEffect(() => {
     if (Platform.OS !== "web" || webEntryChecked.current) return;
@@ -58,32 +50,29 @@ function RootLayoutNav() {
 
   // Native entry normalization (web untouched): on a cold launch the initial
   // route can be a deep modal screen (push notification, Expo Go relaunching
-  // at a saved URL, deep link). There is no hard location change on native,
-  // and router.replace() leaves a desynced stack — so once loading has
-  // settled, if the top of the root stack is a deep screen rather than the
-  // tabs/sign-in/onboarding, we reset the whole navigation state to the
-  // (tabs) root. When the user is signed out or has not onboarded, the
-  // Stack.Protected guards below already force the correct entry screen.
+  // at a saved URL, deep link). We only act once auth/onboarding loading has
+  // settled AND the root navigator is actually mounted (useRootNavigationState
+  // ().key is set — never before Stack.Protected has mounted (tabs)), then if
+  // the current route is a deep screen rather than the tabs/sign-in/onboarding
+  // we router.replace("/") ONCE — "/" is the real route that resolves through
+  // the (tabs) group to the dashboard. Never dispatch a navigation-state RESET
+  // to "(tabs)": it is a group name inside a guard, not a direct root-stack
+  // route, so no navigator handles it. When the user is signed out or has not
+  // onboarded, the Stack.Protected guards below force the correct entry screen
+  // and this effect waits until they no longer need to.
+  const rootNavigationState = useRootNavigationState();
   const nativeEntryChecked = useRef(false);
   useEffect(() => {
     if (Platform.OS === "web" || nativeEntryChecked.current) return;
     if (authLoading || isLoading) return;
     if (!user || !hasOnboarded) return;
-    const tryRun = (attempt: number) => {
-      if (nativeEntryChecked.current) return;
-      if (!navRef.isReady()) {
-        if (attempt < 20) setTimeout(() => tryRun(attempt + 1), 150);
-        return;
-      }
-      nativeEntryChecked.current = true;
-      const state = navRef.getState();
-      const top = state?.routes[state.index]?.name;
-      if (top && !["(tabs)", "sign-in", "onboarding"].includes(top)) {
-        navRef.reset({ index: 0, routes: [{ name: "(tabs)" }] });
-      }
-    };
-    tryRun(0);
-  }, [authLoading, isLoading, user, hasOnboarded, navRef]);
+    if (!rootNavigationState?.key) return; // navigator not mounted yet
+    nativeEntryChecked.current = true;
+    const top = rootNavigationState.routes[rootNavigationState.index ?? 0]?.name;
+    if (top && !["(tabs)", "sign-in", "onboarding"].includes(top)) {
+      router.replace("/");
+    }
+  }, [authLoading, isLoading, user, hasOnboarded, rootNavigationState]);
 
   const handleSplashFinish = useCallback(() => {
     setSplashVisible(false);
