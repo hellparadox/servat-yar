@@ -3,7 +3,7 @@ import { dismissToRoot } from "@/lib/navigation";
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, Redirect, router } from "expo-router";
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { ChevronRight, ChevronLeft, X, Calendar, CreditCard, FileText, RefreshCw, Banknote } from 'lucide-react-native';
@@ -40,7 +40,7 @@ const typeConfig: Record<string, { color: string; icon: React.ComponentType<{ co
 
 const weekDayLabels = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'];
 
-export default function FinancialCalendarScreen() {
+function FinancialCalendarScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { installments, bills, subscriptions, debts } = useApp();
@@ -777,3 +777,13 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
 });
+
+
+// NoHistoryGuard: a direct mount (deep link, notification, Expo Go relaunch)
+// has no history — go to the dashboard immediately instead of dead-ending.
+// X itself never uses RESET or replace: with history present it always
+// dismisses back to where the user came from (dismissToRoot / router.back).
+export default function FinancialCalendarScreenGuarded() {
+  if (!router.canGoBack()) return <Redirect href="/" />;
+  return <FinancialCalendarScreen />;
+}

@@ -1,3 +1,4 @@
+import { router, Redirect } from "expo-router";
 import React, { useState, useCallback } from 'react';
 import { dismissToRoot } from "@/lib/navigation";
 import {
@@ -21,7 +22,7 @@ const goalCategories = [
   { key: 'custom', label: 'سفارشی', icon: 'Target' },
 ];
 
-export default function AddSavingsGoalScreen() {
+function AddSavingsGoalScreen() {
   const insets = useSafeAreaInsets();
   const { addSavingsGoal } = useApp();
 
@@ -245,3 +246,13 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 });
+
+
+// NoHistoryGuard: a direct mount (deep link, notification, Expo Go relaunch)
+// has no history — go to the dashboard immediately instead of dead-ending.
+// X itself never uses RESET or replace: with history present it always
+// dismisses back to where the user came from (dismissToRoot / router.back).
+export default function AddSavingsGoalScreenGuarded() {
+  if (!router.canGoBack()) return <Redirect href="/" />;
+  return <AddSavingsGoalScreen />;
+}

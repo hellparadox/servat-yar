@@ -4,7 +4,7 @@ import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert, Platform, Switch,
   Modal, ActivityIndicator, DevSettings,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, Redirect, router } from "expo-router";
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import {
@@ -38,7 +38,7 @@ async function restartApp(): Promise<void> {
   } catch { /* in-memory state is already wiped; no restart available */ }
 }
 
-export default function SettingsScreen() {
+function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const {
@@ -1088,3 +1088,13 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
   },
 });
+
+
+// NoHistoryGuard: a direct mount (deep link, notification, Expo Go relaunch)
+// has no history — go to the dashboard immediately instead of dead-ending.
+// X itself never uses RESET or replace: with history present it always
+// dismisses back to where the user came from (dismissToRoot / router.back).
+export default function SettingsScreenGuarded() {
+  if (!router.canGoBack()) return <Redirect href="/" />;
+  return <SettingsScreen />;
+}

@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, Redirect, router } from "expo-router";
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { ArrowDownCircle, ArrowUpCircle, Check, ClipboardList, Landmark, X } from 'lucide-react-native';
@@ -11,7 +11,7 @@ import { normalizeDigits, parseBankSms } from '@/lib/smsParser';
 import { formatShamsiDate, getShamsiToday, shamsiToGregorian, toPersianDigits } from '@/utils/jalali';
 import { dismissToRoot } from "@/lib/navigation";
 
-export default function SmsBankScreen() {
+function SmsBankScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const {
@@ -205,3 +205,13 @@ const styles = StyleSheet.create({
   warningBox: { marginTop: spacing.lg, backgroundColor: colors.orange + '18', borderColor: colors.orange + '55', borderWidth: 1, borderRadius: borderRadius.lg, padding: spacing.md },
   warningText: { color: colors.textSecondary, textAlign: 'right', lineHeight: 22, fontSize: fontSize.sm },
 });
+
+
+// NoHistoryGuard: a direct mount (deep link, notification, Expo Go relaunch)
+// has no history — go to the dashboard immediately instead of dead-ending.
+// X itself never uses RESET or replace: with history present it always
+// dismisses back to where the user came from (dismissToRoot / router.back).
+export default function SmsBankScreenGuarded() {
+  if (!router.canGoBack()) return <Redirect href="/" />;
+  return <SmsBankScreen />;
+}

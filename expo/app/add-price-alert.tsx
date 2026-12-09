@@ -1,3 +1,4 @@
+import { router, Redirect } from "expo-router";
 import React, { useState, useCallback } from 'react';
 import { dismissToRoot } from "@/lib/navigation";
 import {
@@ -21,7 +22,7 @@ const assetOptions = [
   { key: 'تتر', id: 'mp8' },
 ];
 
-export default function AddPriceAlertScreen() {
+function AddPriceAlertScreen() {
   const insets = useSafeAreaInsets();
   const { addPriceAlert, marketPrices } = useApp();
 
@@ -264,3 +265,13 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 });
+
+
+// NoHistoryGuard: a direct mount (deep link, notification, Expo Go relaunch)
+// has no history — go to the dashboard immediately instead of dead-ending.
+// X itself never uses RESET or replace: with history present it always
+// dismisses back to where the user came from (dismissToRoot / router.back).
+export default function AddPriceAlertScreenGuarded() {
+  if (!router.canGoBack()) return <Redirect href="/" />;
+  return <AddPriceAlertScreen />;
+}

@@ -1,3 +1,4 @@
+import { router, Redirect } from "expo-router";
 import React, { useState, useCallback } from 'react';
 import { dismissToRoot } from "@/lib/navigation";
 import {
@@ -10,7 +11,7 @@ import { useApp } from '@/providers/AppProvider';
 import { colors, spacing, borderRadius, fontSize } from '@/constants/theme';
 import { getShamsiToday, formatShamsiDate } from '@/utils/jalali';
 
-export default function AddGoldScreen() {
+function AddGoldScreen() {
   const insets = useSafeAreaInsets();
   const { addGoldItem, addCoinItem, addSilverItem } = useApp();
 
@@ -358,3 +359,13 @@ const styles = StyleSheet.create({
     color: colors.gold,
   },
 });
+
+
+// NoHistoryGuard: a direct mount (deep link, notification, Expo Go relaunch)
+// has no history — go to the dashboard immediately instead of dead-ending.
+// X itself never uses RESET or replace: with history present it always
+// dismisses back to where the user came from (dismissToRoot / router.back).
+export default function AddGoldScreenGuarded() {
+  if (!router.canGoBack()) return <Redirect href="/" />;
+  return <AddGoldScreen />;
+}

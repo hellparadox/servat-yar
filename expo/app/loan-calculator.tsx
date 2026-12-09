@@ -4,7 +4,7 @@ import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput, Platform,
   KeyboardAvoidingView,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, Redirect, router } from "expo-router";
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
@@ -26,7 +26,7 @@ interface AmortizationRow {
   remainingBalance: number;
 }
 
-export default function LoanCalculatorScreen() {
+function LoanCalculatorScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
@@ -690,3 +690,13 @@ const styles = StyleSheet.create({
     color: colors.gold,
   },
 });
+
+
+// NoHistoryGuard: a direct mount (deep link, notification, Expo Go relaunch)
+// has no history — go to the dashboard immediately instead of dead-ending.
+// X itself never uses RESET or replace: with history present it always
+// dismisses back to where the user came from (dismissToRoot / router.back).
+export default function LoanCalculatorScreenGuarded() {
+  if (!router.canGoBack()) return <Redirect href="/" />;
+  return <LoanCalculatorScreen />;
+}

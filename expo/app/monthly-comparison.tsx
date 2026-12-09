@@ -3,7 +3,7 @@ import { dismissToRoot } from "@/lib/navigation";
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, Redirect, router } from "expo-router";
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
@@ -23,7 +23,7 @@ interface MonthData {
   transactionCount: number;
 }
 
-export default function MonthlyComparisonScreen() {
+function MonthlyComparisonScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { transactions } = useApp();
@@ -638,3 +638,13 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
 });
+
+
+// NoHistoryGuard: a direct mount (deep link, notification, Expo Go relaunch)
+// has no history — go to the dashboard immediately instead of dead-ending.
+// X itself never uses RESET or replace: with history present it always
+// dismisses back to where the user came from (dismissToRoot / router.back).
+export default function MonthlyComparisonScreenGuarded() {
+  if (!router.canGoBack()) return <Redirect href="/" />;
+  return <MonthlyComparisonScreen />;
+}

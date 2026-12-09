@@ -3,7 +3,7 @@ import { dismissToRoot } from "@/lib/navigation";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Platform, KeyboardAvoidingView, Alert,
 } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, Redirect, router } from "expo-router";
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { X, Check, Trash2 } from 'lucide-react-native';
@@ -12,7 +12,7 @@ import { colors, spacing, borderRadius, fontSize } from '@/constants/theme';
 import { categories } from '@/constants/mockData';
 import type { TransactionType, CurrencyType } from '@/types';
 
-export default function EditTransactionScreen() {
+function EditTransactionScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { transactions, updateTransaction, deleteTransaction } = useApp();
@@ -371,3 +371,13 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
 });
+
+
+// NoHistoryGuard: a direct mount (deep link, notification, Expo Go relaunch)
+// has no history — go to the dashboard immediately instead of dead-ending.
+// X itself never uses RESET or replace: with history present it always
+// dismisses back to where the user came from (dismissToRoot / router.back).
+export default function EditTransactionScreenGuarded() {
+  if (!router.canGoBack()) return <Redirect href="/" />;
+  return <EditTransactionScreen />;
+}

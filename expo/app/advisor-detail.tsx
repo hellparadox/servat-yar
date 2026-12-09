@@ -3,13 +3,13 @@ import { dismissToRoot } from "@/lib/navigation";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
 } from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter, useLocalSearchParams, Redirect, router } from "expo-router";
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, BookOpen, ChevronLeft, Lightbulb } from 'lucide-react-native';
 import { colors, spacing, borderRadius, fontSize } from '@/constants/theme';
 import { advisorTopics } from '@/constants/mockData';
 
-export default function AdvisorDetailScreen() {
+function AdvisorDetailScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -272,3 +272,13 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
 });
+
+
+// NoHistoryGuard: a direct mount (deep link, notification, Expo Go relaunch)
+// has no history — go to the dashboard immediately instead of dead-ending.
+// X itself never uses RESET or replace: with history present it always
+// dismisses back to where the user came from (dismissToRoot / router.back).
+export default function AdvisorDetailScreenGuarded() {
+  if (!router.canGoBack()) return <Redirect href="/" />;
+  return <AdvisorDetailScreen />;
+}

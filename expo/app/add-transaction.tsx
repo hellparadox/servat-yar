@@ -1,3 +1,4 @@
+import { router, Redirect } from "expo-router";
 import React, { useState, useCallback } from 'react';
 import { dismissToRoot } from "@/lib/navigation";
 import {
@@ -12,7 +13,7 @@ import { categories } from '@/constants/mockData';
 import { getShamsiToday, formatShamsiDate, toPersianDigits } from '@/utils/jalali';
 import type { TransactionType, CurrencyType } from '@/types';
 
-export default function AddTransactionScreen() {
+function AddTransactionScreen() {
   const insets = useSafeAreaInsets();
   const { addTransaction } = useApp();
 
@@ -318,3 +319,13 @@ const styles = StyleSheet.create({
     borderColor: colors.gold,
   },
 });
+
+
+// NoHistoryGuard: a direct mount (deep link, notification, Expo Go relaunch)
+// has no history — go to the dashboard immediately instead of dead-ending.
+// X itself never uses RESET or replace: with history present it always
+// dismisses back to where the user came from (dismissToRoot / router.back).
+export default function AddTransactionScreenGuarded() {
+  if (!router.canGoBack()) return <Redirect href="/" />;
+  return <AddTransactionScreen />;
+}

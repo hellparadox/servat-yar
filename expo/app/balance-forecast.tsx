@@ -1,3 +1,4 @@
+import { router, Redirect } from "expo-router";
 import React, { useMemo, useState, useCallback } from 'react';
 import { dismissToRoot } from "@/lib/navigation";
 import {
@@ -27,7 +28,7 @@ interface DailyProjection {
   isWeekend: boolean;
 }
 
-export default function BalanceForecastScreen() {
+function BalanceForecastScreen() {
   const insets = useSafeAreaInsets();
   const {
     transactions, installments, bills, subscriptions,
@@ -644,3 +645,13 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xl,
   },
 });
+
+
+// NoHistoryGuard: a direct mount (deep link, notification, Expo Go relaunch)
+// has no history — go to the dashboard immediately instead of dead-ending.
+// X itself never uses RESET or replace: with history present it always
+// dismisses back to where the user came from (dismissToRoot / router.back).
+export default function BalanceForecastScreenGuarded() {
+  if (!router.canGoBack()) return <Redirect href="/" />;
+  return <BalanceForecastScreen />;
+}

@@ -3,7 +3,7 @@ import { dismissToRoot } from "@/lib/navigation";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, Redirect, router } from "expo-router";
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import {
@@ -20,7 +20,7 @@ import { buildBudgetSlices, BUDGET_GROUP_META, BudgetGroup } from '@/utils/budge
 
 type TabType = 'trends' | 'categories' | 'breakdown';
 
-export default function ReportsScreen() {
+function ReportsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { transactions, totalIncome, totalExpense, marketPrices } = useApp();
@@ -580,3 +580,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.border,
   },
 });
+
+
+// NoHistoryGuard: a direct mount (deep link, notification, Expo Go relaunch)
+// has no history — go to the dashboard immediately instead of dead-ending.
+// X itself never uses RESET or replace: with history present it always
+// dismisses back to where the user came from (dismissToRoot / router.back).
+export default function ReportsScreenGuarded() {
+  if (!router.canGoBack()) return <Redirect href="/" />;
+  return <ReportsScreen />;
+}

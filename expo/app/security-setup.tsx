@@ -3,7 +3,7 @@ import { dismissToRoot } from "@/lib/navigation";
 import {
   View, Text, StyleSheet, TouchableOpacity, TextInput, Alert, Platform, Animated, DeviceEventEmitter,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, Redirect, router } from "expo-router";
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as Haptics from 'expo-haptics';
@@ -13,7 +13,7 @@ import { colors, spacing, borderRadius, fontSize } from '@/constants/theme';
 import { useApp } from '@/providers/AppProvider';
 import { simpleHash, bioFailMessage } from '@/components/SecurityLock';
 
-export default function SecuritySetupScreen() {
+function SecuritySetupScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { securitySettings, setSecuritySettings } = useApp();
@@ -654,3 +654,13 @@ const styles = StyleSheet.create({
     fontWeight: '800' as const,
   },
 });
+
+
+// NoHistoryGuard: a direct mount (deep link, notification, Expo Go relaunch)
+// has no history — go to the dashboard immediately instead of dead-ending.
+// X itself never uses RESET or replace: with history present it always
+// dismisses back to where the user came from (dismissToRoot / router.back).
+export default function SecuritySetupScreenGuarded() {
+  if (!router.canGoBack()) return <Redirect href="/" />;
+  return <SecuritySetupScreen />;
+}
