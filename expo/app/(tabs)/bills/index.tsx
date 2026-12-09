@@ -87,7 +87,7 @@ export default function BillsScreen() {
 
   const handleAddPress = useCallback(() => {
     if (activeTab === 'installments') router.push('/add-installment');
-    else if (activeTab === 'bills') router.push('/add-bill');
+    else if (activeTab === 'bills') router.push('/bills/add-bill');
     else if (activeTab === 'subscriptions') router.push('/add-subscription');
     else if (activeTab === 'debts') router.push('/add-debt');
     else if (activeTab === 'savings') router.push('/add-savings-goal');
@@ -302,7 +302,7 @@ export default function BillsScreen() {
                 <View style={styles.emptyState}>
                   <Zap color={colors.textMuted} size={48} />
                   <Text style={styles.emptyText}>قبضی ثبت نشده</Text>
-                  <TouchableOpacity style={styles.emptyBtn} onPress={() => router.push('/add-bill')}>
+                  <TouchableOpacity style={styles.emptyBtn} onPress={() => router.push('/bills/add-bill')}>
                     <Text style={styles.emptyBtnText}>افزودن قبض</Text>
                   </TouchableOpacity>
                 </View>

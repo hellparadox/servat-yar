@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo } from 'react';
-import { dismissToRoot } from "@/lib/navigation";
+import { router, Redirect } from 'expo-router';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Platform, KeyboardAvoidingView,
 } from 'react-native';
@@ -16,6 +16,16 @@ type BillType = 'electricity' | 'gas' | 'water' | 'phone' | 'internet' | 'insura
 export default function AddBillScreen() {
   const insets = useSafeAreaInsets();
   const { addBill } = useApp();
+
+  // Directly-mounted guard (deep link, notification, Expo Go relaunch): this
+  // screen is nested in the bills tab stack, so a normal entry ALWAYS has
+  // history. If there is none, we are the initial screen — go to "/"
+  // immediately, before the user can even press X. Never RESET/replace on X:
+  // with history present, back() lands where the user came from (dashboard or
+  // the bills tab) with the tab bar underneath.
+  if (!router.canGoBack()) {
+    return <Redirect href="/" />;
+  }
 
   const [name, setName] = useState('');
   const [billType, setBillType] = useState<BillType>('electricity');
@@ -58,14 +68,14 @@ export default function AddBillScreen() {
       reminderDays: parseInt(reminderDays) || 1,
     });
 
-    dismissToRoot();
+    router.back();
   }, [name, billType, amount, reminderDays, addBill, billTypes]);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => dismissToRoot()} style={styles.closeBtn}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
             <X color={colors.text} size={24} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>قبض جدید</Text>

@@ -187,7 +187,6 @@ function RootLayoutNav() {
       <Stack.Screen name="edit-transaction" options={{ presentation: "modal", headerShown: false }} />
       <Stack.Screen name="add-gold" options={{ presentation: "modal", headerShown: false }} />
       <Stack.Screen name="add-installment" options={{ presentation: "modal", headerShown: false }} />
-      <Stack.Screen name="add-bill" options={{ presentation: "modal", headerShown: false }} />
       <Stack.Screen name="add-savings-goal" options={{ presentation: "modal", headerShown: false }} />
       <Stack.Screen name="advisor-detail" options={{ presentation: "modal", headerShown: false }} />
       <Stack.Screen name="add-debt" options={{ presentation: "modal", headerShown: false }} />
