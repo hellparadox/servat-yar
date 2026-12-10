@@ -7,11 +7,6 @@
       "framework": "react-native"
     },
     {
-      "name": "ServatYar",
-      "path": "ios",
-      "framework": "swift"
-    },
-    {
       "name": "Backend",
       "path": "backend",
       "framework": "supabase"
