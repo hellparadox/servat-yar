@@ -120,6 +120,10 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
     // Fallback pull while signed in (60s): covers anything the realtime
     // channel might miss (drops, races) without user action.
     refetchInterval: user ? 60_000 : false,
+    // The editor's iframe preview fires window-focus events constantly; each
+    // one triggered a full pull. The app syncs via realtime + interval instead.
+    refetchOnWindowFocus: false,
+    staleTime: 30_000,
     queryFn: async () => {
       // NO sample/demo fallbacks — the local store is a pure cache of the
       // user's Supabase tables. A fresh boot starts empty until the pull below
@@ -243,10 +247,18 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
     },
   });
 
+  // Each refetch returns a NEW data object (fresh array identities) even when
+  // not a single row changed. Applying it blindly re-rendered every screen
+  // every ~4s during the realtime reconnect loop (visible as UI churn / flicker).
+  // Apply only when the payload actually differs from the last applied one.
+  const lastAppliedSig = useRef<string | null>(null);
   useEffect(() => {
-    if (dataQuery.data) {
-      const data = dataQuery.data;
-      setAccounts(data.acc);
+    if (!dataQuery.data) return;
+    const sig = JSON.stringify(dataQuery.data);
+    if (sig === lastAppliedSig.current) return;
+    lastAppliedSig.current = sig;
+    const data = dataQuery.data;
+    setAccounts(data.acc);
       setTransfers(data.tr);
       setTransactions(data.t);
       setGoldItems(data.g);
@@ -269,8 +281,7 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
       setInitialBalanceState(data.ib);
       setSharedUsers(data.su);
       setSecuritySettingsState(data.sec);
-      setReminders(data.rem);
-    }
+    setReminders(data.rem);
   }, [dataQuery.data]);
 
   // Foreground pull: re-run the load (incl. the server→local pull) whenever the
@@ -293,6 +304,11 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
   // onReconnect does a full catch-up pull after the channel drops.
   const refetchRef = useRef<() => void>(() => {});
   refetchRef.current = () => { void dataQuery.refetch(); };
+  // Realtime reconnect catch-up cooldown: on unstable networks the realtime
+  // socket can drop+rejoin every few seconds; each rejoin fired a full
+  // 12-table pull — a refetch storm. Catch-up pulls are capped to one per 30s
+  // (real changes still arrive via onChange, which is never throttled).
+  const lastCatchupPull = useRef(0);
   // Server-side deletion fast path: a realtime DELETE removes the row from
   // local state + storage instantly (before the next pull), so no later local
   // save can re-push ("resurrect") a server-deleted row. The next full pull
@@ -328,7 +344,12 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
     return subscribeRealtime(user.id, {
       onChange: () => refetchRef.current(),
       onDelete: handleRealtimeDelete,
-      onReconnect: () => refetchRef.current(),
+      onReconnect: () => {
+        const now = Date.now();
+        if (now - lastCatchupPull.current < 30_000) return;
+        lastCatchupPull.current = now;
+        refetchRef.current();
+      },
     });
   }, [user, handleRealtimeDelete]);
 

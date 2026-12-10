@@ -557,14 +557,38 @@ export async function deleteAllCloudData(userId: string): Promise<void> {
   }
 }
 
-/** Keeps the profiles row in sync after sign-in. */
+/** Keeps the profiles row in sync after sign-in. Writes ONLY when the row
+ * actually differs — an unconditional upsert with a fresh updated_at on every
+ * pull kept the row churning (and would keep any profiles-triggered realtime
+ * listener firing) even when nothing changed. */
 export async function syncProfile(user: { id: string; email?: string; name?: string; picture?: string }): Promise<void> {
+  const { data: existing, error: readError } = await supabase
+    .from('profiles')
+    .select('email, name, avatar_url')
+    .eq('id', user.id)
+    .maybeSingle();
+  if (readError) {
+    console.error('Profile read failed:', readError.message);
+    return;
+  }
+  const next = {
+    email: user.email ?? null,
+    name: user.name ?? null,
+    avatar_url: user.picture ?? null,
+  };
+  const current = existing as typeof next | null;
+  if (
+    current &&
+    current.email === next.email &&
+    current.name === next.name &&
+    current.avatar_url === next.avatar_url
+  ) {
+    return; // unchanged — no write
+  }
   const { error } = await supabase.from('profiles').upsert(
     {
       id: user.id,
-      email: user.email ?? null,
-      name: user.name ?? null,
-      avatar_url: user.picture ?? null,
+      ...next,
       updated_at: new Date().toISOString(),
     },
     { onConflict: 'id' },
