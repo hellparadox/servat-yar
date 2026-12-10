@@ -6,7 +6,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack, router, useRootNavigationState } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, AppStateStatus, DeviceEventEmitter, Platform } from "react-native";
+import { AppState, AppStateStatus, DeviceEventEmitter, Platform, StyleSheet, View } from "react-native";
+import { colors } from "@/constants/theme";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StatusBar } from "expo-status-bar";
 import { AppProvider, useApp } from "@/providers/AppProvider";
@@ -62,6 +63,12 @@ function RootLayoutNav() {
   // and this effect waits until they no longer need to.
   const rootNavigationState = useRootNavigationState();
   const nativeEntryChecked = useRef(false);
+  // The navigator below must stay MOUNTED at all times. Conditionally returning
+  // <SecurityLock> (or null) instead of <Stack> left expo-router without a
+  // navigation root while its RoutingQueueDrainer kept re-processing the
+  // pending initial intent -> "Maximum update depth exceeded" and a white
+  // screen on any signed-in device with a PIN. The lock and the splash now
+  // render as overlays ON TOP of the always-mounted navigator.
   useEffect(() => {
     if (Platform.OS === "web" || nativeEntryChecked.current) return;
     if (authLoading || isLoading) return;
@@ -148,39 +155,22 @@ function RootLayoutNav() {
     return () => sub.remove();
   }, [user, securitySettings.pinEnabled, securitySettings.pinHash]);
 
-  // Still loading auth or app data - show nothing (native splash stays visible)
-  if (authLoading || isLoading) {
-    return null;
-  }
-
-  // Show security lock if enabled (signed-in users only)
-  if (user && securitySettings.pinEnabled && securitySettings.pinHash && isLocked) {
-    return (
-      <SecurityLock
-        correctPinHash={securitySettings.pinHash}
-        pinLength={securitySettings.pinLength ?? 5}
-        biometricEnabled={securitySettings.biometricEnabled}
-        onUnlock={handleUnlock}
-      />
-    );
-  }
-
-  // Show animated splash screen
-  if (splashVisible) {
-    return <AnimatedSplash onFinish={handleSplashFinish} />;
-  }
+  const ready = !authLoading && !isLoading;
 
   // First screen is decided here (after navigator is mounted) via Stack.Protected —
-  // individual screens never navigate on their own during startup.
+  // individual screens never navigate on their own during startup. The guards all
+  // read `ready` so nothing renders from stale half-loaded state; while loading the
+  // loading backdrop below covers the (temporarily screen-less) navigator.
   return (
+    <>
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={!user}>
+      <Stack.Protected guard={ready && !user}>
         <Stack.Screen name="sign-in" options={{ headerShown: false, animation: "fade" }} />
       </Stack.Protected>
-      <Stack.Protected guard={!!user && !hasOnboarded}>
+      <Stack.Protected guard={ready && !!user && !hasOnboarded}>
         <Stack.Screen name="onboarding" options={{ headerShown: false, animation: "fade" }} />
       </Stack.Protected>
-      <Stack.Protected guard={!!user && hasOnboarded}>
+      <Stack.Protected guard={ready && !!user && hasOnboarded}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       </Stack.Protected>
       <Stack.Screen name="add-transaction" options={{ presentation: "modal", headerShown: false }} />
@@ -202,8 +192,37 @@ function RootLayoutNav() {
       <Stack.Screen name="balance-forecast" options={{ presentation: "modal", headerShown: false }} />
       <Stack.Screen name="loan-calculator" options={{ presentation: "modal", headerShown: false }} />
     </Stack>
+    {/* Loading backdrop: covers the navigator while auth/app data load (the
+        native splash stays up until then, so this is only a safety net). */}
+    {!ready && <View style={styles.loadingBackdrop} />}
+    {/* Animated splash overlay (rendered on top, navigator stays mounted). */}
+    {splashVisible && (
+      <View style={StyleSheet.absoluteFill}>
+        <AnimatedSplash onFinish={handleSplashFinish} />
+      </View>
+    )}
+    {/* Security lock overlay: signed-in users with a PIN see it on top of the
+        app instead of INSTEAD of it, so the navigation root never unmounts. */}
+    {user && securitySettings.pinEnabled && securitySettings.pinHash && isLocked && (
+      <View style={StyleSheet.absoluteFill}>
+        <SecurityLock
+          correctPinHash={securitySettings.pinHash}
+          pinLength={securitySettings.pinLength ?? 5}
+          biometricEnabled={securitySettings.biometricEnabled}
+          onUnlock={handleUnlock}
+        />
+      </View>
+    )}
+    </>
   );
 }
+
+const styles = StyleSheet.create({
+  loadingBackdrop: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: colors.background,
+  },
+});
 
 export default function RootLayout() {
   return (
