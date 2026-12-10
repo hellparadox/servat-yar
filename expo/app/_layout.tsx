@@ -18,6 +18,26 @@ import SecurityLock from "@/components/SecurityLock";
 
 void SplashScreen.preventAutoHideAsync();
 
+// TEMP DEBUG: React logs "Maximum update depth exceeded" with the message only —
+// surface the full JS + component stack so the looping component is identifiable
+// in remote logs. No-op in release.
+if (__DEV__) {
+  const origError = console.error.bind(console);
+  console.error = (...args: unknown[]) => {
+    const first = args[0];
+    if (typeof first === "string" && first.includes("Maximum update depth")) {
+      const err = args.find((a): a is Error => a instanceof Error);
+      const componentStack = args.find((a) => typeof a === "string" && a.includes("\n    in ")) as string | undefined;
+      origError(
+        "MUDE_STACK>>> " +
+          (err?.stack ?? "(no Error object)") +
+          (componentStack ? "\nMUDE_COMPONENTS>>>" + componentStack : ""),
+      );
+    }
+    origError(...args);
+  };
+}
+
 const queryClient = new QueryClient();
 
 function RootLayoutNav() {
@@ -164,7 +184,13 @@ function RootLayoutNav() {
   return (
     <>
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={ready && !user}>
+      {/* While !ready this is the ONLY open guard, so the navigator always has
+          at least one mounted screen — expo-router's RoutingQueueDrainer must be
+          able to resolve the initial intent, and a screen-less Stack makes it
+          re-process forever -> "Maximum update depth exceeded" (white screen).
+          The placeholder sign-in render is invisible: the loading backdrop below
+          covers the whole navigator until ready flips. */}
+      <Stack.Protected guard={!ready || !user}>
         <Stack.Screen name="sign-in" options={{ headerShown: false, animation: "fade" }} />
       </Stack.Protected>
       <Stack.Protected guard={ready && !!user && !hasOnboarded}>
