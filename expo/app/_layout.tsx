@@ -40,6 +40,13 @@ if (__DEV__) {
 
 const queryClient = new QueryClient();
 
+// The address this page load was OPENED on, read once before the navigator
+// rewrites it. While loading, the only open screen is sign-in, so the live URL
+// reads "/sign-in" when loading ends; testing that live URL reloaded the page
+// after every load, forever (one full cloud pull each time).
+const WEB_ENTRY_PATH =
+  Platform.OS === "web" && typeof window !== "undefined" ? window.location.pathname : "/";
+
 function RootLayoutNav() {
   const { user, isLoading: authLoading } = useAuth();
   const { hasOnboarded, isLoading, securitySettings } = useApp();
@@ -63,7 +70,7 @@ function RootLayoutNav() {
     if (Platform.OS !== "web" || webEntryChecked.current) return;
     if (authLoading || isLoading) return;
     webEntryChecked.current = true;
-    const p = window.location.pathname;
+    const p = WEB_ENTRY_PATH;
     if (p !== "/" && p !== "" && !p.endsWith("/index.html")) {
       window.location.replace("/");
     }
@@ -72,7 +79,7 @@ function RootLayoutNav() {
   // Cold-launch entry normalization is STRUCTURAL, not effect-based: the native
   // side redirects system deep paths to "/" once per launch (+native-intent.tsx
   // redirectSystemPath), and every root modal screen guards itself at render
-  // time (if (!router.canGoBack()) return <Redirect href="/" />). A previous
+  // time (useIsInitialRoute in lib/navigation.ts). A previous
   // useEffect here called router.replace("/") whenever the root navigation
   // state changed — on a cold launch at a deep modal that re-armed on every
   // nav transition and could loop into "Maximum update depth exceeded" with
@@ -162,6 +169,10 @@ function RootLayoutNav() {
   return (
     <>
     <Stack screenOptions={{ headerShown: false }}>
+      {/* EVERY screen needs a guard. expo-router keeps a guarded screen
+          registered and redirects it to the first UNGUARDED route in file-name
+          order, so an unguarded modal (add-debt) became the landing screen after
+          sign-in and after sign-out. */}
       {/* While !ready this is the ONLY open guard, so the navigator always has
           at least one mounted screen — expo-router's RoutingQueueDrainer must be
           able to resolve the initial intent, and a screen-less Stack makes it
@@ -176,25 +187,25 @@ function RootLayoutNav() {
       </Stack.Protected>
       <Stack.Protected guard={ready && !!user && hasOnboarded}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="add-transaction" options={{ presentation: "modal", headerShown: false }} />
+        <Stack.Screen name="edit-transaction" options={{ presentation: "modal", headerShown: false }} />
+        <Stack.Screen name="add-gold" options={{ presentation: "modal", headerShown: false }} />
+        <Stack.Screen name="add-installment" options={{ presentation: "modal", headerShown: false }} />
+        <Stack.Screen name="add-savings-goal" options={{ presentation: "modal", headerShown: false }} />
+        <Stack.Screen name="advisor-detail" options={{ presentation: "modal", headerShown: false }} />
+        <Stack.Screen name="add-debt" options={{ presentation: "modal", headerShown: false }} />
+        <Stack.Screen name="add-subscription" options={{ presentation: "modal", headerShown: false }} />
+        <Stack.Screen name="add-price-alert" options={{ presentation: "modal", headerShown: false }} />
+        <Stack.Screen name="currency-converter" options={{ presentation: "modal", headerShown: false }} />
+        <Stack.Screen name="sms-bank" options={{ presentation: "modal", headerShown: false }} />
+        <Stack.Screen name="settings" options={{ presentation: "modal", headerShown: false }} />
+        <Stack.Screen name="security-setup" options={{ presentation: "modal", headerShown: false }} />
+        <Stack.Screen name="financial-reports" options={{ presentation: "modal", headerShown: false }} />
+        <Stack.Screen name="financial-calendar" options={{ presentation: "modal", headerShown: false }} />
+        <Stack.Screen name="monthly-comparison" options={{ presentation: "modal", headerShown: false }} />
+        <Stack.Screen name="balance-forecast" options={{ presentation: "modal", headerShown: false }} />
+        <Stack.Screen name="loan-calculator" options={{ presentation: "modal", headerShown: false }} />
       </Stack.Protected>
-      <Stack.Screen name="add-transaction" options={{ presentation: "modal", headerShown: false }} />
-      <Stack.Screen name="edit-transaction" options={{ presentation: "modal", headerShown: false }} />
-      <Stack.Screen name="add-gold" options={{ presentation: "modal", headerShown: false }} />
-      <Stack.Screen name="add-installment" options={{ presentation: "modal", headerShown: false }} />
-      <Stack.Screen name="add-savings-goal" options={{ presentation: "modal", headerShown: false }} />
-      <Stack.Screen name="advisor-detail" options={{ presentation: "modal", headerShown: false }} />
-      <Stack.Screen name="add-debt" options={{ presentation: "modal", headerShown: false }} />
-      <Stack.Screen name="add-subscription" options={{ presentation: "modal", headerShown: false }} />
-      <Stack.Screen name="add-price-alert" options={{ presentation: "modal", headerShown: false }} />
-      <Stack.Screen name="currency-converter" options={{ presentation: "modal", headerShown: false }} />
-      <Stack.Screen name="sms-bank" options={{ presentation: "modal", headerShown: false }} />
-      <Stack.Screen name="settings" options={{ presentation: "modal", headerShown: false }} />
-      <Stack.Screen name="security-setup" options={{ presentation: "modal", headerShown: false }} />
-      <Stack.Screen name="financial-reports" options={{ presentation: "modal", headerShown: false }} />
-      <Stack.Screen name="financial-calendar" options={{ presentation: "modal", headerShown: false }} />
-      <Stack.Screen name="monthly-comparison" options={{ presentation: "modal", headerShown: false }} />
-      <Stack.Screen name="balance-forecast" options={{ presentation: "modal", headerShown: false }} />
-      <Stack.Screen name="loan-calculator" options={{ presentation: "modal", headerShown: false }} />
     </Stack>
     {/* Loading backdrop: covers the navigator while auth/app data load (the
         native splash stays up until then, so this is only a safety net). */}
