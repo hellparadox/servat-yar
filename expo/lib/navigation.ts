@@ -22,3 +22,23 @@ export function dismissToRoot() {
     router.replace("/");
   }
 }
+
+import { useRootNavigationState } from "expo-router";
+
+/**
+ * True when this screen is the root stack's INITIAL route — a direct mount
+ * (deep link, notification, page refresh, Expo Go relaunching at a saved URL)
+ * with no navigation history behind it. Decided from the navigation STATE:
+ * calling the imperative router (router.canGoBack()) during the first render
+ * throws "The imperative router is unavailable before the first render has
+ * finished", because expo-router only installs the imperative router after
+ * the first render commits. Returns null while the navigator is not mounted
+ * yet — callers treat that as "not initial" and render the screen (the root
+ * layout's loading backdrop covers those first frames).
+ */
+export function useIsInitialRoute(screenName: string): boolean | null {
+  const nav = useRootNavigationState();
+  if (!nav) return null;
+  const index = nav.index ?? 0;
+  return index === 0 && nav.routes[0]?.name === screenName;
+}

@@ -3,7 +3,7 @@ import 'react-native-get-random-values';
 // Hermes has no WebCrypto either — supabase PKCE needs crypto.subtle.digest (SHA-256).
 import '@/lib/crypto-subtle-polyfill';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Stack, router, useRootNavigationState } from "expo-router";
+import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, AppStateStatus, DeviceEventEmitter, Platform, StyleSheet, View } from "react-native";
@@ -69,37 +69,15 @@ function RootLayoutNav() {
     }
   }, [authLoading, isLoading]);
 
-  // Native entry normalization (web untouched): on a cold launch the initial
-  // route can be a deep modal screen (push notification, Expo Go relaunching
-  // at a saved URL, deep link). We only act once auth/onboarding loading has
-  // settled AND the root navigator is actually mounted (useRootNavigationState
-  // ().key is set — never before Stack.Protected has mounted (tabs)), then if
-  // the current route is a deep screen rather than the tabs/sign-in/onboarding
-  // we router.replace("/") ONCE — "/" is the real route that resolves through
-  // the (tabs) group to the dashboard. Never dispatch a navigation-state RESET
-  // to "(tabs)": it is a group name inside a guard, not a direct root-stack
-  // route, so no navigator handles it. When the user is signed out or has not
-  // onboarded, the Stack.Protected guards below force the correct entry screen
-  // and this effect waits until they no longer need to.
-  const rootNavigationState = useRootNavigationState();
-  const nativeEntryChecked = useRef(false);
-  // The navigator below must stay MOUNTED at all times. Conditionally returning
-  // <SecurityLock> (or null) instead of <Stack> left expo-router without a
-  // navigation root while its RoutingQueueDrainer kept re-processing the
-  // pending initial intent -> "Maximum update depth exceeded" and a white
-  // screen on any signed-in device with a PIN. The lock and the splash now
-  // render as overlays ON TOP of the always-mounted navigator.
-  useEffect(() => {
-    if (Platform.OS === "web" || nativeEntryChecked.current) return;
-    if (authLoading || isLoading) return;
-    if (!user || !hasOnboarded) return;
-    if (!rootNavigationState?.key) return; // navigator not mounted yet
-    nativeEntryChecked.current = true;
-    const top = rootNavigationState.routes[rootNavigationState.index ?? 0]?.name;
-    if (top && !["(tabs)", "sign-in", "onboarding"].includes(top)) {
-      router.replace("/");
-    }
-  }, [authLoading, isLoading, user, hasOnboarded, rootNavigationState]);
+  // Cold-launch entry normalization is STRUCTURAL, not effect-based: the native
+  // side redirects system deep paths to "/" once per launch (+native-intent.tsx
+  // redirectSystemPath), and every root modal screen guards itself at render
+  // time (if (!router.canGoBack()) return <Redirect href="/" />). A previous
+  // useEffect here called router.replace("/") whenever the root navigation
+  // state changed — on a cold launch at a deep modal that re-armed on every
+  // nav transition and could loop into "Maximum update depth exceeded" with
+  // no tab bar visible. Never reintroduce an effect depending on navigation
+  // state to normalize entry.
 
   const handleSplashFinish = useCallback(() => {
     setSplashVisible(false);

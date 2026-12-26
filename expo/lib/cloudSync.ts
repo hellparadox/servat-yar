@@ -521,6 +521,14 @@ export async function markCloudSeeded(userId: string): Promise<void> {
  * Upsert-only — this NEVER deletes cloud rows, so data inserted directly in
  * Supabase survives a fresh install or a missing seed flag. */
 export async function seedCloudFromLocal(local: CloudData, userId: string): Promise<void> {
+  // Nothing local to seed (fresh install, or data already wiped): skip the
+  // upserts entirely — seeding must never perform a write without a real
+  // change, and an empty push would still touch every table server-side.
+  const total = Object.values(local).reduce((n, rows) => n + (rows?.length ?? 0), 0);
+  if (total === 0) {
+    await markCloudSeeded(userId);
+    return;
+  }
   await Promise.all([
     syncTableToCloud('wp_accounts', local.accounts, userId, { skipDeleteMissing: true }),
     syncTableToCloud('wp_transfers', local.transfers, userId, { skipDeleteMissing: true }),

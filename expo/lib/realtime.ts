@@ -28,17 +28,43 @@ export interface RealtimeHandlers {
  * realtime socket also uses — every (re)join re-reads a fresh Rork JWT.
  *
  * Returns an unsubscribe function. Change events are debounced (1.2s) so
- * bursts — including the app's own saves — collapse into a single pull.
+ * bursts — including the app's own saves — collapse into a single pull,
+ * which is additionally rate-capped to one pull per 5s (trailing).
  */
 export function subscribeRealtime(userId: string, handlers: RealtimeHandlers): () => void {
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  let trailingTimer: ReturnType<typeof setTimeout> | null = null;
+  let lastPullAt = 0;
   let sawConnectionLoss = false;
 
-  const debouncedChange = () => {
+  // Pull scheduler: bursts of change events coalesce into ONE call (1.2s
+  // debounce). On top of that, pulls are rate-capped to one per MIN_PULL_GAP:
+  // when a debounced fire lands inside the gap it is deferred (single trailing
+  // call), so a flapping socket or chatty writer can never drive more than
+  // ~one full pull every 5s — and never two concurrently (the consumer's
+  // refetch guard skips in-flight pulls as well).
+  const MIN_PULL_GAP = 5_000;
+  const firePull = () => {
+    lastPullAt = Date.now();
+    handlers.onChange();
+  };
+  const schedulePull = () => {
+    if (trailingTimer) {
+      // A trailing pull is already pending; it will observe the newest state.
+      return;
+    }
     if (debounceTimer) clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
       debounceTimer = null;
-      handlers.onChange();
+      const remaining = MIN_PULL_GAP - (Date.now() - lastPullAt);
+      if (remaining <= 0) {
+        firePull();
+      } else {
+        trailingTimer = setTimeout(() => {
+          trailingTimer = null;
+          firePull();
+        }, remaining);
+      }
     }, 1200);
   };
 
@@ -55,7 +81,7 @@ export function subscribeRealtime(userId: string, handlers: RealtimeHandlers): (
           const oldId = payload.old?.id;
           if (oldId !== undefined && oldId !== null) handlers.onDelete?.(table, String(oldId));
         }
-        debouncedChange();
+        schedulePull();
       },
     );
   }
@@ -75,6 +101,7 @@ export function subscribeRealtime(userId: string, handlers: RealtimeHandlers): (
 
   return () => {
     if (debounceTimer) clearTimeout(debounceTimer);
+    if (trailingTimer) clearTimeout(trailingTimer);
     void supabase.removeChannel(channel);
   };
 }

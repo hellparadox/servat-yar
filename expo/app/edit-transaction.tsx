@@ -1,9 +1,9 @@
 import React, { useState, useCallback, useMemo } from 'react';
-import { dismissToRoot } from "@/lib/navigation";
+import { dismissToRoot, useIsInitialRoute } from "@/lib/navigation";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Platform, KeyboardAvoidingView, Alert,
 } from 'react-native';
-import { useLocalSearchParams, Redirect, router } from "expo-router";
+import { useLocalSearchParams, Redirect } from "expo-router";
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { X, Check, Trash2 } from 'lucide-react-native';
@@ -378,6 +378,10 @@ const styles = StyleSheet.create({
 // X itself never uses RESET or replace: with history present it always
 // dismisses back to where the user came from (dismissToRoot / router.back).
 export default function EditTransactionScreenGuarded() {
-  if (!router.canGoBack()) return <Redirect href="/" />;
+  // State-based direct-mount guard: the imperative router is unavailable
+  // during the first render (router.canGoBack() would throw on a cold launch
+  // at this screen), so the decision reads the root navigation state instead.
+  const isInitialRoute = useIsInitialRoute('edit-transaction');
+  if (isInitialRoute) return <Redirect href="/" />;
   return <EditTransactionScreen />;
 }

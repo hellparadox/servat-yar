@@ -303,7 +303,12 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
   // reach every screen within seconds, no relaunch or manual refresh needed.
   // onReconnect does a full catch-up pull after the channel drops.
   const refetchRef = useRef<() => void>(() => {});
-  refetchRef.current = () => { void dataQuery.refetch(); };
+  // Skip when a pull is already in flight: React Query v5 refetch() cancels
+  // and restarts the running fetch, so overlapping triggers (realtime burst +
+  // interval + reconnect) would serialize into extra full pulls.
+  refetchRef.current = () => {
+    if (!dataQuery.isFetching) void dataQuery.refetch();
+  };
   // Realtime reconnect catch-up cooldown: on unstable networks the realtime
   // socket can drop+rejoin every few seconds; each rejoin fired a full
   // 12-table pull — a refetch storm. Catch-up pulls are capped to one per 30s
@@ -339,9 +344,10 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
     }
     void clearPendingId(table, id);
   }, []);
+  const realtimeUserId = user?.id;
   useEffect(() => {
-    if (!user) return;
-    return subscribeRealtime(user.id, {
+    if (!realtimeUserId) return;
+    return subscribeRealtime(realtimeUserId, {
       onChange: () => refetchRef.current(),
       onDelete: handleRealtimeDelete,
       onReconnect: () => {
@@ -351,7 +357,9 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
         refetchRef.current();
       },
     });
-  }, [user, handleRealtimeDelete]);
+    // Dep is ONLY the user id: the user object identity changes on every auth
+    // token refresh, which must never tear down and re-create the channel.
+  }, [realtimeUserId, handleRealtimeDelete]);
 
   /** Pull-to-refresh hook: re-runs the full load incl. the server→local pull. */
   const refresh = useCallback(async (): Promise<void> => {

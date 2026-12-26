@@ -1,0 +1,32 @@
+diff --git a/lib/module/dev/sdk53/inspector.js b/lib/module/dev/sdk53/inspector.js
+index e6b7a5f0936d3521ccb8bd86cdab680fbbacb3f0..3a74f7224227b92ead8f64f47eaa33707b8a169e 100644
+--- a/lib/module/dev/sdk53/inspector.js
++++ b/lib/module/dev/sdk53/inspector.js
+@@ -3,8 +3,9 @@
+ import { BundleInspector as SharedBundleInspector } from "../bundle-inspector.js";
+ import { jsx as _jsx } from "react/jsx-runtime";
+ const elementInspector = {
+-  getInspectorDataForViewAtPoint: require("react-native/src/private/inspector/getInspectorDataForViewAtPoint").default,
+-  InspectorOverlay: require("react-native/src/private/inspector/InspectorOverlay").default
++  /* RORK-PATCH: private RN internals removed in RN 0.86 — dev element inspection disabled */
++  getInspectorDataForViewAtPoint: function () {},
++  InspectorOverlay: require("react").forwardRef(function RorkInspectorOverlayStub() { return null; })
+ };
+ export function BundleInspector({
+   children
+diff --git a/lib/module/dev/sdk54/inspector.js b/lib/module/dev/sdk54/inspector.js
+index c27560fea382516e4427b57934f38d81d06516b6..3a74f7224227b92ead8f64f47eaa33707b8a169e 100644
+--- a/lib/module/dev/sdk54/inspector.js
++++ b/lib/module/dev/sdk54/inspector.js
+@@ -3,8 +3,9 @@
+ import { BundleInspector as SharedBundleInspector } from "../bundle-inspector.js";
+ import { jsx as _jsx } from "react/jsx-runtime";
+ const elementInspector = {
+-  getInspectorDataForViewAtPoint: require("react-native/src/private/devsupport/devmenu/elementinspector/getInspectorDataForViewAtPoint").default,
+-  InspectorOverlay: require("react-native/src/private/devsupport/devmenu/elementinspector/InspectorOverlay").default
++  /* RORK-PATCH: private RN internals removed in RN 0.86 — dev element inspection disabled */
++  getInspectorDataForViewAtPoint: function () {},
++  InspectorOverlay: require("react").forwardRef(function RorkInspectorOverlayStub() { return null; })
+ };
+ export function BundleInspector({
+   children

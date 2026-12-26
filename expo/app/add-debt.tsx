@@ -1,6 +1,6 @@
-import { router, Redirect } from "expo-router";
+import { Redirect } from "expo-router";
 import React, { useState, useCallback } from 'react';
-import { dismissToRoot } from "@/lib/navigation";
+import { dismissToRoot, useIsInitialRoute } from "@/lib/navigation";
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Platform, KeyboardAvoidingView,
 } from 'react-native';
@@ -238,6 +238,10 @@ const styles = StyleSheet.create({
 // X itself never uses RESET or replace: with history present it always
 // dismisses back to where the user came from (dismissToRoot / router.back).
 export default function AddDebtScreenGuarded() {
-  if (!router.canGoBack()) return <Redirect href="/" />;
+  // State-based direct-mount guard: the imperative router is unavailable
+  // during the first render (router.canGoBack() would throw on a cold launch
+  // at this screen), so the decision reads the root navigation state instead.
+  const isInitialRoute = useIsInitialRoute('add-debt');
+  if (isInitialRoute) return <Redirect href="/" />;
   return <AddDebtScreen />;
 }
