@@ -26,6 +26,21 @@ async function generateCodeChallenge(verifier: string): Promise<string> {
     .replace(/=+$/, "");
 }
 
+const PKCE_KEY = "wp_pkce_verifier";
+const AUTH_ERROR_KEY = "wp_auth_error";
+
+/**
+ * True only for the app opened directly on its own web domain (browser tab or
+ * home-screen icon). The Rork preview iframe, *.rork.live and localhost keep the
+ * popup flow; native never enters this.
+ */
+function isStandaloneWeb(): boolean {
+  if (Platform.OS !== "web" || typeof window === "undefined") return false;
+  if (window.self !== window.top) return false;
+  const host = window.location.hostname;
+  return !host.endsWith(".rork.live") && host !== "localhost" && host !== "127.0.0.1";
+}
+
 interface User {
   id: string;
   email: string;
@@ -91,8 +106,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** Finishes a full-page Google sign-in that came back to /auth/callback. */
+  async function completeRedirectSignIn(): Promise<boolean> {
+    if (!isStandaloneWeb()) return false;
+
+    // A failure message saved before the root layout reloaded the page to "/".
+    const savedError = sessionStorage.getItem(AUTH_ERROR_KEY);
+    if (savedError) {
+      sessionStorage.removeItem(AUTH_ERROR_KEY);
+      setError(savedError);
+    }
+
+    if (window.location.pathname !== "/auth/callback") return false;
+
+    const code = new URLSearchParams(window.location.search).get("code");
+    codeVerifierRef.current = localStorage.getItem(PKCE_KEY);
+    localStorage.removeItem(PKCE_KEY);
+
+    const failure = "ورود کامل نشد. لطفاً دوباره تلاش کنید.";
+    if (!code || !codeVerifierRef.current) {
+      sessionStorage.setItem(AUTH_ERROR_KEY, failure);
+      return false;
+    }
+    try {
+      const ok = await exchangeCode(code);
+      if (!ok) sessionStorage.setItem(AUTH_ERROR_KEY, failure);
+      return ok;
+    } catch (err) {
+      console.error("Redirect sign-in failed:", err);
+      sessionStorage.setItem(AUTH_ERROR_KEY, failure);
+      return false;
+    }
+  }
+
   async function checkAuth() {
     try {
+      if (await completeRedirectSignIn()) return;
+
       const accessToken = await SecureStore.getItemAsync("access_token");
       if (!accessToken) {
         // No access token — try refresh if we have a refresh token
@@ -141,8 +191,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       codeVerifierRef.current = verifier;
 
       const isWeb = Platform.OS === "web";
-      const target = "rn";
-      const env = isWeb ? "preview" : "native";
+      const standalone = isStandaloneWeb();
+      // On a real domain Rork returns to <this origin>/auth/callback.
+      const target = standalone ? "web" : "rn";
+      const env = standalone ? "production" : isWeb ? "preview" : "native";
 
       const response = await fetch(`${AUTH_URL}/oauth/initiate`, {
         method: "POST",
@@ -161,7 +213,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       const { auth_url } = await response.json();
 
-      if (isWeb) {
+      if (standalone) {
+        // Popups lose their opener in home-screen apps, so navigate the whole page.
+        localStorage.setItem(PKCE_KEY, verifier);
+        window.location.assign(auth_url);
+      } else if (isWeb) {
         const popup = window.open(auth_url, "_blank", "width=500,height=650");
 
         await new Promise<void>((resolve, reject) => {
@@ -171,7 +227,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             clearInterval(pollTimer);
             const code = event.data.code;
             if (code) {
-              exchangeCode(code).then(resolve, reject);
+              exchangeCode(code).then(() => resolve(), reject);
             } else {
               reject(new Error("No code received"));
             }
@@ -206,9 +262,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  async function exchangeCode(code: string) {
+  async function exchangeCode(code: string): Promise<boolean> {
     const verifier = codeVerifierRef.current;
-    if (!verifier) return;
+    if (!verifier) return false;
     codeVerifierRef.current = null;
 
     const response = await fetch(`${AUTH_URL}/oauth/token`, {
@@ -222,7 +278,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const message = body.error || `Token exchange failed (${response.status})`;
       console.error(`Token exchange failed (${response.status}):`, body);
       setError(message);
-      return;
+      return false;
     }
 
     const { access_token, refresh_token, user: userData } = await response.json();
@@ -231,6 +287,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await SecureStore.setItemAsync("refresh_token", refresh_token);
 
     setUser(userData);
+    return true;
   }
 
   async function refreshToken() {
