@@ -173,7 +173,9 @@ export default function DashboardScreen() {
 
   const upcomingReminders = useMemo(() => {
     return reminders
-      .filter((r: { isPaid: boolean }) => !r.isPaid)
+      // Stored reminders with an invalid dueDate are dropped here so sorting
+      // and daysUntil() never see a NaN date.
+      .filter((r: { isPaid: boolean; dueDate: string }) => !r.isPaid && !Number.isNaN(new Date(r.dueDate).getTime()))
       .sort((a: { dueDate: string }, b: { dueDate: string }) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime())
       .slice(0, 4);
   }, [reminders]);

@@ -18,6 +18,7 @@ import {
   clearPendingId, syncProfile, syncTableToCloud,
 } from '@/lib/cloudSync';
 import { subscribeRealtime } from '@/lib/realtime';
+import { formatShamsiDate, getShamsiMonthDays, getShamsiToday, shamsiToGregorian } from '@/utils/jalali';
 import { supabase } from '@/lib/supabase';
 
 const STORAGE_KEYS = {
@@ -69,6 +70,43 @@ async function saveData<T>(key: string, data: T): Promise<T> {
     console.log('Error saving data for key:', key);
   }
   return data;
+}
+
+/**
+ * A stored date string is only usable when it parses to a real date.
+ * `new Date('')`, `new Date(undefined)` and garbage strings are Invalid Date:
+ * setMonth() on them stays invalid and toISOString() throws RangeError
+ * ("Date value out of bounds"), which used to crash generateReminders.
+ */
+function parseValidDate(value: string | null | undefined): Date | null {
+  if (!value) return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/**
+ * Next upcoming Shamsi due date for an installment whose startDate is missing
+ * or invalid: the closest future month carrying `dueDay` (this month when the
+ * day has not passed yet, next month otherwise), clamped to the month length.
+ * Both the Gregorian dueDate and the Shamsi string come from that same date.
+ */
+function nextShamsiDueFromDay(dueDay: number): { dueDate: string; shamsiDueDate: string } | null {
+  if (!Number.isFinite(dueDay) || dueDay < 1) return null;
+  const today = getShamsiToday();
+  let jy = today.jy;
+  let jm = today.jm;
+  if (Math.min(dueDay, getShamsiMonthDays(jy, jm)) < today.jd) {
+    jm += 1;
+    if (jm > 12) { jm = 1; jy += 1; }
+  }
+  const jd = Math.min(Math.floor(dueDay), getShamsiMonthDays(jy, jm));
+  const g = shamsiToGregorian(jy, jm, jd);
+  const date = new Date(Date.UTC(g.gy, g.gm - 1, g.gd));
+  if (Number.isNaN(date.getTime()) || !Number.isFinite(g.gy) || !Number.isFinite(g.gm) || !Number.isFinite(g.gd)) return null;
+  return {
+    dueDate: date.toISOString().split('T')[0],
+    shamsiDueDate: formatShamsiDate(jy, jm, jd),
+  };
 }
 
 export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable-line rork/general-context-optimization
@@ -834,6 +872,8 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
     
     // Bills
     bills.filter(b => !b.isPaid).forEach(b => {
+      // A bill with an unparseable stored dueDate is skipped, never fatal.
+      if (!parseValidDate(b.dueDate)) return;
       const existing = reminders.find(r => r.referenceId === b.id && r.type === 'bill');
       if (!existing) {
         newReminders.push({
@@ -853,6 +893,7 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
 
     // Subscriptions
     subscriptions.filter(s => s.isActive).forEach(s => {
+      if (!parseValidDate(s.nextPaymentDate)) return;
       const existing = reminders.find(r => r.referenceId === s.id && r.type === 'subscription');
       if (!existing) {
         newReminders.push({
@@ -875,15 +916,29 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
       if (i.paidInstallments < i.totalInstallments) {
         const existing = reminders.find(r => r.referenceId === i.id && r.type === 'installment');
         if (!existing) {
-          const nextDueDate = new Date(i.startDate);
-          nextDueDate.setMonth(nextDueDate.getMonth() + i.paidInstallments);
+          const start = parseValidDate(i.startDate);
+          let dueDate: string;
+          let shamsiDueDate: string;
+          if (start) {
+            const nextDueDate = new Date(start.getTime());
+            nextDueDate.setMonth(nextDueDate.getMonth() + (Number.isFinite(i.paidInstallments) ? i.paidInstallments : 0));
+            if (Number.isNaN(nextDueDate.getTime())) return;
+            dueDate = nextDueDate.toISOString().split('T')[0];
+            shamsiDueDate = i.shamsiStartDate;
+          } else {
+            // Missing/invalid startDate: still remind, based on dueDay alone.
+            const next = nextShamsiDueFromDay(i.dueDay);
+            if (!next) return;
+            dueDate = next.dueDate;
+            shamsiDueDate = next.shamsiDueDate;
+          }
           newReminders.push({
             id: `rem-inst-${i.id}`,
             title: `قسط ${i.lenderName}`,
             body: `مبلغ ${i.monthlyPayment.toLocaleString()} تومان`,
             amount: i.monthlyPayment,
-            dueDate: nextDueDate.toISOString().split('T')[0],
-            shamsiDueDate: i.shamsiStartDate,
+            dueDate,
+            shamsiDueDate,
             type: 'installment',
             referenceId: i.id,
             isPaid: false,
@@ -895,6 +950,7 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
 
     // Debts
     debts.filter(d => !d.isSettled && d.dueDate).forEach(d => {
+      if (!parseValidDate(d.dueDate)) return;
       const existing = reminders.find(r => r.referenceId === d.id && r.type === 'debt');
       if (!existing) {
         newReminders.push({
