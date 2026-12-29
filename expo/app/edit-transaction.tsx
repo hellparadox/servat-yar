@@ -9,13 +9,14 @@ import * as Haptics from 'expo-haptics';
 import { X, Check, Trash2 } from 'lucide-react-native';
 import { useApp } from '@/providers/AppProvider';
 import { colors, spacing, borderRadius, fontSize } from '@/constants/theme';
+import { AccountPicker } from '@/components/AccountPicker';
 import { categories } from '@/constants/mockData';
 import type { TransactionType, CurrencyType } from '@/types';
 
 function EditTransactionScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { transactions, updateTransaction, deleteTransaction } = useApp();
+  const { transactions, updateTransaction, deleteTransaction, accounts } = useApp();
 
   const transaction = useMemo(() => transactions.find(t => t.id === id), [transactions, id]);
 
@@ -25,6 +26,8 @@ function EditTransactionScreen() {
   const [category, setCategory] = useState(transaction?.category ?? 'food');
   const [description, setDescription] = useState(transaction?.description ?? '');
   const [isRecurring, setIsRecurring] = useState(transaction?.isRecurring ?? false);
+
+  const [accountId, setAccountId] = useState<string | null>(transaction?.accountId ?? null);
 
   const filteredCategories = categories.filter(c => c.type === type || type === 'transfer');
 
@@ -47,10 +50,11 @@ function EditTransactionScreen() {
       categoryIcon: cat?.icon ?? 'MoreHorizontal',
       description: description || (cat?.name ?? ''),
       isRecurring,
+      ...(accountId ? { accountId } : {}),
     });
 
     dismissToRoot();
-  }, [id, transaction, amount, type, currency, category, description, isRecurring, updateTransaction]);
+  }, [id, transaction, amount, type, currency, category, description, isRecurring, accountId, updateTransaction]);
 
   const handleDelete = useCallback(() => {
     if (!id) return;
@@ -127,6 +131,8 @@ function EditTransactionScreen() {
               placeholderTextColor={colors.textMuted}
             />
           </View>
+
+          <AccountPicker accounts={accounts} value={accountId} onChange={setAccountId} />
 
           <Text style={styles.sectionLabel}>ارز</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.currencyScroll}>

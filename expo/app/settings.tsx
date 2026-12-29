@@ -16,6 +16,7 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import * as Updates from 'expo-updates';
 import { useApp } from '@/providers/AppProvider';
 import { simpleHash, bioFailMessage } from '@/components/SecurityLock';
+import { TrendSettingsFields } from '@/components/TrendSettingsFields';
 import { colors, spacing, borderRadius, fontSize } from '@/constants/theme';
 import { formatNumber } from '@/utils/formatters';
 
@@ -326,6 +327,8 @@ function SettingsScreen() {
                 <Wallet color={colors.gold} size={20} />
               </View>
             </View>
+            <View style={styles.divider} />
+            <TrendSettingsFields />
           </View>
         </View>
 

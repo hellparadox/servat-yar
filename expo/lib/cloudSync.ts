@@ -31,6 +31,8 @@ const REGISTRY: Record<string, EntitySync> = {
       shamsi_date: t.shamsiDate,
       is_recurring: t.isRecurring,
       recurring_interval: t.recurringInterval ?? null,
+      // Omitted when unknown, so a stale local copy can never blank the server value.
+      ...(t.accountId ? { account_id: t.accountId } : {}),
     })),
     fromRows: rows => rows.map(r => ({
       id: String(r.id),
@@ -44,6 +46,7 @@ const REGISTRY: Record<string, EntitySync> = {
       shamsiDate: String(r.shamsi_date ?? ''),
       isRecurring: Boolean(r.is_recurring),
       recurringInterval: (r.recurring_interval as Transaction['recurringInterval']) ?? undefined,
+      accountId: r.account_id ? String(r.account_id) : undefined,
       updatedAt: String(r.updated_at ?? ''),
     })),
   },
@@ -365,10 +368,19 @@ export async function syncTableToCloud(
   await savePendingIds(entity.table, pending);
 
   if (rows.length > 0) {
-    const { error } = await supabase.from(entity.table).upsert(rows);
-    if (error) {
-      console.error(`Cloud upsert failed (${entity.table}):`, error.message);
-      return;
+    // A bulk upsert writes NULL into any column that only some rows carry, so
+    // rows with different column sets (account_id present/absent) go separately.
+    const batches = new Map<string, Row[]>();
+    for (const row of rows) {
+      const shape = Object.keys(row).join(',');
+      batches.set(shape, [...(batches.get(shape) ?? []), row]);
+    }
+    for (const batch of batches.values()) {
+      const { error } = await supabase.from(entity.table).upsert(batch);
+      if (error) {
+        console.error(`Cloud upsert failed (${entity.table}):`, error.message);
+        return;
+      }
     }
     // These rows now verifiably exist on the server.
     await markIdsSynced(entity.table, rows);

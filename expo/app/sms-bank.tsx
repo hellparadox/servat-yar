@@ -6,6 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { ArrowDownCircle, ArrowUpCircle, Check, ClipboardList, Landmark, X } from 'lucide-react-native';
 import { useApp } from '@/providers/AppProvider';
 import { borderRadius, colors, fontSize, spacing } from '@/constants/theme';
+import { AccountPicker } from '@/components/AccountPicker';
 import { categories } from '@/constants/mockData';
 import { normalizeDigits, parseBankSms } from '@/lib/smsParser';
 import { formatShamsiDate, getShamsiToday, shamsiToGregorian, toPersianDigits } from '@/utils/jalali';
@@ -20,6 +21,7 @@ function SmsBankScreen() {
     setPrimaryAccountNumber,
     initialBalance,
     setInitialBalance,
+    accounts,
   } = useApp();
 
   const [accountNumber, setAccountNumber] = useState<string>(primaryAccountNumber);
@@ -28,7 +30,20 @@ function SmsBankScreen() {
   const [savedNotice, setSavedNotice] = useState<string>('');
 
   const parsed = useMemo(() => parseBankSms(smsText, accountNumber), [smsText, accountNumber]);
-  const parsedCategory = parsed?.type === 'income' ? 'salary' : 'other';
+  // Only a deposit the user marks as salary starts a new salary cycle.
+  const [isSalaryDeposit, setIsSalaryDeposit] = useState<boolean>(false);
+  const [pickedAccount, setPickedAccount] = useState<string | null>(null);
+  const [error, setError] = useState<string>('');
+  // Bank name inside the SMS (بلو / تجارت) preselects the account.
+  const detected = useMemo(() => {
+    const hits = accounts.filter(a => {
+      const bank = a.name.replace('بانک', '').trim();
+      return bank.length > 1 && smsText.includes(bank);
+    });
+    return hits.length === 1 ? hits[0].id : null;
+  }, [accounts, smsText]);
+  const accountId = pickedAccount ?? detected;
+  const parsedCategory = parsed?.type === 'income' ? (isSalaryDeposit ? 'salary' : 'سایر') : 'other';
   const category = categories.find(item => item.id === parsedCategory);
 
   const saveAccount = useCallback(() => {
@@ -45,10 +60,12 @@ function SmsBankScreen() {
       return;
     }
 
+    if (accounts.length > 0 && !accountId) { setError('حساب را انتخاب کنید'); return; }
+
     const today = getShamsiToday();
     const now = new Date();
     let shamsiDate = formatShamsiDate(today.jy, today.jm, today.jd);
-    let isoDate: string = now.toISOString().split('T')[0] ?? '';
+    let isoDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     // Trust the SMS's own Shamsi date when the message carries one.
     if (parsed.shamsiDate) {
       const [jy, jm, jd] = parsed.shamsiDate.split('/').map(Number);
@@ -70,12 +87,16 @@ function SmsBankScreen() {
       date: isoDate,
       shamsiDate,
       isRecurring: false,
+      accountId: accountId ?? undefined,
     });
 
     setSmsText('');
+    setPickedAccount(null);
+    setIsSalaryDeposit(false);
+    setError('');
     setSavedNotice('تراکنش از روی پیامک ثبت شد');
     if (Platform.OS !== 'web') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-  }, [accountNumber, addTransaction, category?.icon, parsed, parsedCategory]);
+  }, [accountId, accountNumber, accounts.length, addTransaction, category?.icon, parsed, parsedCategory]);
 
   const parsedColor = parsed?.type === 'income' ? colors.profit : colors.loss;
 
@@ -161,6 +182,18 @@ function SmsBankScreen() {
             </View>
           )}
 
+          {parsed ? (
+            <View style={styles.accountBox}>
+              <AccountPicker accounts={accounts} value={accountId} onChange={id => { setPickedAccount(id); setError(''); }} />
+              {parsed.type === 'income' ? (
+                <TouchableOpacity onPress={() => setIsSalaryDeposit(v => !v)} accessibilityRole="checkbox" accessibilityState={{ checked: isSalaryDeposit }}>
+                  <Text style={styles.salaryToggle}>{isSalaryDeposit ? '☑' : '☐'} این واریز، حقوق است</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          ) : null}
+
+          {error ? <Text style={styles.error}>{error}</Text> : null}
           {savedNotice ? <Text style={styles.notice}>{savedNotice}</Text> : null}
 
           <TouchableOpacity onPress={registerSmsTransaction} style={[styles.primaryButton, !parsed && styles.primaryButtonDisabled]} testID="register-sms-transaction">
@@ -198,6 +231,9 @@ const styles = StyleSheet.create({
   resultMeta: { color: colors.textSecondary, fontSize: fontSize.sm, marginTop: spacing.xs },
   emptyParseCard: { marginTop: spacing.xl, borderRadius: borderRadius.xl, padding: spacing.lg, backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   emptyParseText: { flex: 1, color: colors.textMuted, textAlign: 'right', lineHeight: 22 },
+  accountBox: { marginTop: spacing.lg },
+  salaryToggle: { color: colors.text, textAlign: 'right', fontSize: fontSize.md },
+  error: { color: colors.loss, textAlign: 'center', marginTop: spacing.md },
   notice: { color: colors.profit, textAlign: 'center', marginTop: spacing.lg, fontWeight: '700' as const },
   primaryButton: { backgroundColor: colors.gold, borderRadius: borderRadius.xl, paddingVertical: spacing.lg, alignItems: 'center', marginTop: spacing.xl },
   primaryButtonDisabled: { opacity: 0.45 },

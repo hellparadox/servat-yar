@@ -10,13 +10,17 @@ import * as Haptics from 'expo-haptics';
 import { X, Check } from 'lucide-react-native';
 import { useApp } from '@/providers/AppProvider';
 import { colors, spacing, borderRadius, fontSize } from '@/constants/theme';
+import { AccountPicker } from '@/components/AccountPicker';
 import { categories } from '@/constants/mockData';
 import { getShamsiToday, formatShamsiDate, toPersianDigits } from '@/utils/jalali';
 import type { TransactionType, CurrencyType } from '@/types';
 
 function AddTransactionScreen() {
   const insets = useSafeAreaInsets();
-  const { addTransaction } = useApp();
+  const { addTransaction, accounts, transferMoney } = useApp();
+  const [accountId, setAccountId] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const [type, setType] = useState<TransactionType>('expense');
   const [amount, setAmount] = useState('');
@@ -27,9 +31,11 @@ function AddTransactionScreen() {
 
   const filteredCategories = categories.filter(c => c.type === type || type === 'transfer');
 
-  const handleSave = useCallback(() => {
+  const handleSave = useCallback(async () => {
+    if (saving) return;
     const parsedAmount = parseFloat(amount);
-    if (!parsedAmount || parsedAmount <= 0) return;
+    if (!parsedAmount || parsedAmount <= 0) { setError('مبلغ را وارد کنید'); return; }
+    if (accounts.length > 0 && !accountId) { setError('حساب را انتخاب کنید'); return; }
 
     if (Platform.OS !== 'web') {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -38,6 +44,21 @@ function AddTransactionScreen() {
     const today = getShamsiToday();
     const shamsiDate = formatShamsiDate(today.jy, today.jm, today.jd);
     const now = new Date();
+    // Local calendar day, so it always matches the Shamsi date above.
+    const isoDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+    if (type === 'transfer') {
+      const destination = accounts.find(a => a.id !== accountId);
+      if (!accountId || !destination) { setError('برای انتقال دو حساب لازم است'); return; }
+      setSaving(true);
+      const result = await transferMoney({
+        fromAccountId: accountId, toAccountId: destination.id, amount: parsedAmount,
+        date: isoDate, shamsiDate, note: description,
+      });
+      if (!result.ok) { setSaving(false); setError(result.error ?? 'انتقال انجام نشد'); return; }
+      dismissToRoot();
+      return;
+    }
     const cat = categories.find(c => c.id === category);
 
     addTransaction({
@@ -48,13 +69,14 @@ function AddTransactionScreen() {
       category,
       categoryIcon: cat?.icon ?? 'MoreHorizontal',
       description: description || (cat?.name ?? ''),
-      date: now.toISOString().split('T')[0],
+      date: isoDate,
+      accountId: accountId ?? undefined,
       shamsiDate,
       isRecurring,
     });
 
     dismissToRoot();
-  }, [amount, type, currency, category, description, isRecurring, addTransaction]);
+  }, [saving, amount, type, currency, category, description, isRecurring, accountId, accounts, addTransaction, transferMoney]);
 
   const currencies: { key: CurrencyType; label: string }[] = [
     { key: 'toman', label: 'تومان' },
@@ -76,7 +98,7 @@ function AddTransactionScreen() {
             <X color={colors.text} size={24} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>تراکنش جدید</Text>
-          <TouchableOpacity onPress={handleSave} style={styles.saveBtn}>
+          <TouchableOpacity onPress={() => void handleSave()} style={styles.saveBtn} testID="save-transaction">
             <Check color={colors.background} size={20} />
           </TouchableOpacity>
         </View>
@@ -108,6 +130,19 @@ function AddTransactionScreen() {
             />
           </View>
 
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+          <AccountPicker
+            accounts={accounts}
+            value={accountId}
+            onChange={id => { setAccountId(id); setError(''); }}
+            label={type === 'transfer' ? 'از حساب' : 'حساب'}
+          />
+          {type === 'transfer' && accountId ? (
+            <Text style={styles.transferHint}>به: {accounts.find(a => a.id !== accountId)?.name ?? 'حساب دیگری وجود ندارد'}</Text>
+          ) : null}
+
+          {type !== 'transfer' && (<>
+
           <Text style={styles.sectionLabel}>ارز</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.currencyScroll}>
             {currencies.map(c => (
@@ -138,6 +173,8 @@ function AddTransactionScreen() {
             ))}
           </View>
 
+          </>)}
+
           <Text style={styles.sectionLabel}>توضیحات</Text>
           <TextInput
             style={styles.descInput}
@@ -149,7 +186,7 @@ function AddTransactionScreen() {
             textAlign="right"
           />
 
-          <TouchableOpacity
+          {type !== 'transfer' && <TouchableOpacity
             style={styles.recurringRow}
             onPress={() => setIsRecurring(!isRecurring)}
           >
@@ -157,7 +194,7 @@ function AddTransactionScreen() {
               {isRecurring && <Check color="#fff" size={14} />}
             </View>
             <Text style={styles.recurringText}>تراکنش تکراری</Text>
-          </TouchableOpacity>
+          </TouchableOpacity>}
 
           <View style={{ height: 50 }} />
         </ScrollView>
@@ -197,6 +234,8 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: spacing.lg,
   },
+  error: { color: colors.loss, textAlign: 'center', marginBottom: spacing.md, fontSize: fontSize.md },
+  transferHint: { color: colors.textSecondary, textAlign: 'right', marginTop: -spacing.md, marginBottom: spacing.xl },
   dateDisplay: {
     fontSize: fontSize.md,
     color: colors.gold,

@@ -742,8 +742,6 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
 
     setAccounts(nextAccounts);
     setTransfers(nextTransfers);
-    saveMutation.mutate({ key: STORAGE_KEYS.accounts, data: nextAccounts });
-    saveMutation.mutate({ key: STORAGE_KEYS.transfers, data: nextTransfers });
 
     let warning: string | undefined;
     try {
@@ -757,8 +755,14 @@ export const [AppProvider, useApp] = createContextHook(() => { // eslint-disable
         p_note: note?.trim() || null,
       });
       if (error) throw new Error(error.message);
+      // The server already applied it; only refresh the local cache. Pushing the
+      // balances as well could race the RPC and apply the transfer twice.
+      await saveData(STORAGE_KEYS.accounts, nextAccounts);
+      await saveData(STORAGE_KEYS.transfers, nextTransfers);
     } catch (err) {
       // Local state is applied and queued for retry — surface but never crash.
+      saveMutation.mutate({ key: STORAGE_KEYS.accounts, data: nextAccounts });
+      saveMutation.mutate({ key: STORAGE_KEYS.transfers, data: nextTransfers });
       warning = err instanceof Error ? err.message : 'انتقال در صف همگام‌سازی قرار گرفت';
       console.error('Transfer RPC failed (queued for retry):', warning);
     }

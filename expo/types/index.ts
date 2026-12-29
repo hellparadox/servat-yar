@@ -13,6 +13,8 @@ export interface Transaction {
   date: string;
   shamsiDate: string;
   isRecurring: boolean;
+  /** Bank account the money moved in/out of; undefined for older unassigned rows. */
+  accountId?: string;
   recurringInterval?: 'daily' | 'weekly' | 'monthly' | 'yearly';
   /** Cloud row version — set when the row is pulled from Supabase (merge support). */
   updatedAt?: string;
